@@ -2,9 +2,13 @@ name: Desktop app
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -88,7 +92,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
+      - name: Install dependencies (prebuilt wheels only for native crypto)
+        run: pip install --only-binary=cryptography -r requirements-dev.txt
       - name: Build application
         run: pyinstaller packaging/koinonia.spec --noconfirm
       - name: Build DMG
