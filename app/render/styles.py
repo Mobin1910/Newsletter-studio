@@ -139,7 +139,7 @@ table.bank col.k {{ width: 108pt; }}
 .app .cols {{ display: flex; gap: 16pt; align-items: flex-start; padding: 0 54pt; }}
 .app .cols .txt {{ flex: 1; }}
 .app .cols .txt p {{ margin: 0 0 12pt; }}
-.app .qrs {{ width: 110pt; text-align: center; font-size: 9pt; }}
+.app .qrs {{ width: 110pt; text-align: center; font-size: 11pt; line-height: 13.8pt; }}
 .app .qrs img {{ width: 92pt; display: block; margin: 0 auto 4pt; }}
 .login {{ text-align: center; color: {P}; margin-top: 14pt; }}
 .login u {{ text-decoration: underline; }}

@@ -46,7 +46,9 @@ def run(job_file: str) -> int:
     interceptor = OfflineInterceptor()
     profile.setUrlRequestInterceptor(interceptor)
     settings = profile.settings()
-    settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
+    # Remote URLs are allowed to reach the interceptor so that every attempt is blocked
+    # *and recorded* there (Chromium's own policy would drop them silently).
+    settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)
     settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
     settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, False)
     page = QWebEnginePage(profile)
