@@ -8,7 +8,7 @@ from PySide6.QtGui import QFont, QFontDatabase, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 from ..paths import assets_dir
-from .theme import T, qss
+from .theme import T
 
 ICON_DIR = assets_dir() / "ui" / "icons"
 FONT_DIR = assets_dir() / "fonts" / "ui"
@@ -40,6 +40,24 @@ def icon(name: str, colour: str | None = None, size: int = 18, disabled: str | N
     return result
 
 
+def icon_path(name: str, colour: str | None = None) -> str:
+    """A file path for stylesheets (url(...)): the icon recoloured, cached in the temporary folder."""
+    import hashlib
+    import tempfile
+    from pathlib import Path
+    source = ICON_DIR / f"{name}.svg"
+    if not source.exists():
+        source = assets_dir() / "ui" / f"{name}.svg"
+    colour = colour or T["fg.muted"]
+    svg = source.read_text(encoding="utf-8").replace("currentColor", colour).replace("#65636d", colour)
+    folder = Path(tempfile.gettempdir()) / "koinonia-ui-icons"
+    folder.mkdir(exist_ok=True)
+    target = folder / f"{name}-{hashlib.sha1(svg.encode()).hexdigest()[:8]}.svg"
+    if not target.exists():
+        target.write_text(svg, encoding="utf-8")
+    return target.as_posix()
+
+
 def icon_size(size: int = 18) -> QSize:
     return QSize(size, size)
 
@@ -55,5 +73,6 @@ def install_design_system(app) -> None:
     font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
     font.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
     app.setFont(font)
+    from .theme import qss
     app.setStyleSheet(qss())
     app.setProperty("koinonia_design", True)

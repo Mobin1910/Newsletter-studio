@@ -575,6 +575,102 @@ class Studio:
         result.output_path = self.export_preview(issue_id, output_path, overwrite=overwrite)
         return result
 
+    # ================================================================ library (issue collection)
+    LIBRARY_STATES = ("draft", "ready", "exported", "shared", "archived")
+
+    def library_state(self, record: Mapping[str, Any]) -> str:
+        """Where an issue stands in the library. Exporting never implies sharing.
+
+        draft     an editable issue project still being prepared
+        ready     generated, all checks passed and unchanged since: ready to export
+        exported  a final PDF has been saved (or the issue was published before the app)
+        shared    the administrator shared or published the final PDF
+        archived  put away; still kept, still counts for palette history
+        """
+        if record.get("archived"):
+            return "archived"
+        if record.get("shared"):
+            return "shared"
+        if record.get("status") in ("exported", "historical"):
+            return "exported"
+        preview = record.get("last_preview") or {}
+        if preview and not preview.get("checks_failed") and Path(preview.get("path", "")).exists():
+            try:
+                if preview.get("fingerprint") == self._fingerprint(record["issue_id"]):
+                    return "ready"
+            except (WorkflowError, ValueError, KeyError):
+                pass
+        return "draft"
+
+    def final_pdf(self, issue_id: str) -> Path | None:
+        """The latest exported PDF that still exists on this computer."""
+        for export in reversed(self.issue(issue_id).get("exports", [])):
+            path = Path(export.get("path", ""))
+            if path.is_file():
+                return path
+        return None
+
+    def export_copy(self, issue_id: str, destination: str | Path, *, overwrite: bool = False) -> Path:
+        """Save another copy of the final PDF (the issue's history and palette are not touched)."""
+        source = self.final_pdf(issue_id)
+        if source is None:
+            raise WorkflowError("This issue has no exported PDF on this computer. Open it and generate the PDF first.")
+        destination = Path(destination)
+        if destination.exists() and not overwrite:
+            raise FileExistsError(f"{destination} already exists. Choose another name or confirm replacing it.")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temp = destination.with_name(f".{destination.name}.tmp")
+        shutil.copyfile(source, temp)
+        temp.replace(destination)
+        return destination
+
+    def mark_shared(self, issue_id: str, method: str, note: str = "") -> None:
+        """Record that the final PDF was shared or published (by the administrator, outside the app)."""
+        record = self.issue(issue_id)
+        if record.get("status") not in ("exported", "historical"):
+            raise WorkflowError("Export the final PDF before marking the issue as shared.")
+        record.setdefault("shared", []).append({"time": now_iso(), "method": method, "note": note})
+        self.store.save_issue(record)
+
+    def unmark_shared(self, issue_id: str) -> None:
+        record = self.issue(issue_id)
+        record["shared"] = []
+        self.store.save_issue(record)
+
+    def set_archived(self, issue_id: str, archived: bool) -> None:
+        record = self.issue(issue_id)
+        record["archived"] = bool(archived)
+        self.store.save_issue(record)
+
+    def delete_issue(self, issue_id: str) -> None:
+        """Delete an issue project and its drafts. Exported PDFs saved elsewhere and palette history are kept."""
+        record = self.issue(issue_id)
+        if record.get("status") == "historical":
+            raise WorkflowError("This is the record of an issue published before the application; it is kept "
+                                "for the palette history. Archive it instead.")
+        shutil.rmtree(self.store.issue_dir(issue_id), ignore_errors=False)
+
+    def duplicate_issue(self, source_id: str, year: int, quarter: int, volume: int) -> dict[str, Any]:
+        """Start a new draft from an earlier issue's structure.
+
+        Carried over: the title and deliberate structural choices (sections the parish chose to exclude,
+        and decisions about parish-profile sections). Not carried over: sources, entered content,
+        corrections, cover artwork, palette, conflict resolutions or omissions of quarterly sections
+        that simply had no information, so no old events, birthdays or baptisms reach the new issue.
+        """
+        source = self.issue(source_id)
+        meta = IssueMetadata(year, quarter, volume)
+        if self.store.load_issue(meta.issue_id):
+            raise WorkflowError(f"{meta.issue_id} already exists. Open it from the library instead.")
+        parish = {c["id"] for c in self.catalog if c["source"] == "parish"}
+        decisions = {k: v for k, v in source.get("decisions", {}).items()
+                     if v == "exclude" or k.split("/")[0] in parish}
+        record = self.create_issue(year, quarter, volume, source.get("title", ""))
+        record["decisions"] = decisions
+        record["duplicated_from"] = source_id
+        self.store.save_issue(record)
+        return record
+
     # ================================================================ templates, backup, housekeeping
     def save_workbook_template(self, destination: str | Path) -> Path:
         return build_template(self.schema, destination)

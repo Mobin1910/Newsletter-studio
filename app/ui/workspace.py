@@ -971,33 +971,58 @@ class Workspace(QWidget):
 
 # ===================================================================== new issue
 class NewIssueDialog(QDialog):
-    def __init__(self, studio, parent=None):
+    """Quarter, year and volume for a new issue (also used to duplicate one)."""
+
+    def __init__(self, studio, parent=None, title: str = "New issue", note: str = "",
+                 after: tuple[int, int] | None = None):
         super().__init__(parent)
         from ..core.issue_metadata import QUARTER_MONTHS
         self.studio = studio
-        self.setWindowTitle("New issue")
-        form = QFormLayout(self)
+        self.setWindowTitle(title)
+        self.setMinimumWidth(440)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(26, 22, 26, 18)
+        outer.setSpacing(6)
+        heading = QLabel(title)
+        heading.setObjectName("pagetitle")
+        outer.addWidget(heading)
+        lead = QLabel(note or "The quarter sets the months on the cover; the volume continues from earlier issues.")
+        lead.setObjectName("pageintro")
+        lead.setWordWrap(True)
+        outer.addWidget(lead)
+        outer.addSpacing(12)
+        form = QFormLayout()
+        form.setVerticalSpacing(10)
         today = dt.date.today()
+        if after:  # the quarter after the given issue
+            year, quarter = after[0] + (1 if after[1] == 4 else 0), after[1] % 4 + 1
+        else:
+            year = today.year + (1 if today.month >= 10 else 0)
+            quarter = ((today.month - 1) // 3 + 1) % 4 + 1
         self.year = QSpinBox()
         self.year.setRange(2020, 2100)
-        self.year.setValue(today.year + (1 if today.month >= 10 else 0))
+        self.year.setValue(year)
         self.quarter = QComboBox()
         for q, months in QUARTER_MONTHS.items():
-            self.quarter.addItem(f"Q{q}: {months[0]} – {months[-1]}", q)
-        self.quarter.setCurrentIndex(((today.month - 1) // 3 + 1) % 4)
+            self.quarter.addItem(f"{months[0]} – {months[-1]}", q)
+        self.quarter.setCurrentIndex(quarter - 1)
         self.volume = QSpinBox()
         self.volume.setRange(1, 999)
         self.hint = QLabel("")
-        self.hint.setObjectName("muted")
-        form.addRow("Year", self.year)
+        self.hint.setObjectName("faint")
         form.addRow("Quarter", self.quarter)
+        form.addRow("Year", self.year)
         form.addRow("Volume", self.volume)
         form.addRow("", self.hint)
+        outer.addLayout(form)
+        outer.addSpacing(10)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Create issue")
+        ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        ok.setText("Create draft" if after else "Create issue")
+        ok.setObjectName("primary")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
+        outer.addWidget(buttons)
         self.year.valueChanged.connect(self._suggest)
         self.quarter.currentIndexChanged.connect(self._suggest)
         self._suggest()
