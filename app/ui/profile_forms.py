@@ -1,22 +1,59 @@
-"""Parish profile editor (used by first-run Parish Setup and by Settings)."""
+"""Parish profile editor: one focused page per category (used by Settings and first-run Parish Setup).
+
+``load()`` fills every page from a profile; ``collect()`` returns the updated
+profile. Fields the pages do not show are carried through untouched, and the
+yearly review stamps are only ever added to, never cleared.
+"""
 from __future__ import annotations
 
 import copy
 import datetime as dt
 from typing import Any
 
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QPlainTextEdit,
-                               QScrollArea, QTabWidget, QVBoxLayout, QWidget)
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
+                               QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
-from ..core.parish_profile import LIST_FIELDS, REVIEW_LABELS, empty_profile, mark_reviewed
-from .common import AssetField, RecordTable, button, heading, note, show_error
+from ..core.parish_profile import LIST_FIELDS, REVIEW_LABELS, REVIEW_POLICY_MONTHS, _add_months, empty_profile, mark_reviewed
+from .common import AssetField, show_error
+from .icons import icon
+from .records import COMMON_ROLES, RecordList
+from .theme import T
+
+PROFILE_GROUPS = (
+    ("Parish profile", (("church", "Church identity", "identification-card"),
+                        ("publication", "Publication identity", "seal-check"),
+                        ("contacts", "Addresses and contacts", "map-pin"))),
+    ("Annual review", (("office_bearers", "Office bearers", "users-three"),
+                       ("organisations", "Organisations", "buildings"),
+                       ("prayer_groups", "Prayer groups", "hands-praying"),
+                       ("fellowships", "Fellowships", "address-book"),
+                       ("payments", "Payment and giving", "bank"),
+                       ("directory_app", "Parish Directory App", "device-mobile"),
+                       ("vicar", "Vicar's photo and signature", "user-circle"))),
+    ("Publication design", (("template", "Template and typography", "text-aa"),)),
+)
+REVIEW_FOR_PAGE = {"office_bearers": "office_bearers", "organisations": "organisations",
+                   "prayer_groups": "prayer_groups", "fellowships": "fellowships", "payments": "payments",
+                   "directory_app": "directory_app", "vicar": "vicar_assets"}
+LIST_PAGES = {"office_bearers": ("person", "office bearers", "name", ("role",),
+                                 "No office bearers yet. Add the Vicar and each office bearer printed in the directory."),
+              "organisations": ("organisation", "organisations", "name", ("coordinator",),
+                                "No organisations yet. Nothing is printed for this section until one is added."),
+              "prayer_groups": ("prayer group", "prayer groups", "name", ("contact",),
+                                "No prayer groups yet."),
+              "fellowships": ("fellowship", "fellowships", "name", ("coordinator",),
+                              "No fellowships yet. Nothing is printed for this section until one is added.")}
+MULTILINE = ("phones", "notes", "meeting")
+DATES = ("tenure_start", "tenure_end", "last_reviewed")
 
 
 def _text(multiline: bool = False, placeholder: str = ""):
     widget = QPlainTextEdit() if multiline else QLineEdit()
     widget.setPlaceholderText(placeholder)
     if multiline:
-        widget.setFixedHeight(80)
+        widget.setFixedHeight(84)
+        widget.setTabChangesFocus(True)
     return widget
 
 
@@ -28,152 +65,262 @@ def _set(widget, value: str) -> None:
     (widget.setPlainText if isinstance(widget, QPlainTextEdit) else widget.setText)(value or "")
 
 
-def _scroll(inner: QWidget) -> QScrollArea:
-    area = QScrollArea()
-    area.setWidgetResizable(True)
-    area.setWidget(inner)
-    return area
-
-
-class ProfileEditor(QTabWidget):
-    """Tabs A-I. ``load()`` fills the widgets; ``collect()`` returns an updated profile."""
-
-    TABS = ("Church identity", "Addresses and contacts", "Office bearers", "Organisations", "Prayer groups",
-            "Fellowships", "Payment and giving", "Parish Directory App", "Publication assets")
+class ProfileEditor(QStackedWidget):
+    """Every parish-profile page. Emits ``changed`` on any edit and ``reviewed(category)``."""
+    changed = Signal()
+    reviewed = Signal(str)
 
     def __init__(self, studio, parent=None):
         super().__init__(parent)
         self.studio = studio
         self.profile: dict[str, Any] = empty_profile()
         self.fields: dict[str, Any] = {}
-        self.tables: dict[str, RecordTable] = {}
+        self.tables: dict[str, RecordList] = {}
         self.assets: dict[str, AssetField] = {}
+        self.pages: dict[str, QWidget] = {}
+        self.titles: dict[str, str] = {}
+        self.review_lines: dict[str, tuple[QFrame, QLabel, QPushButton]] = {}
+        self._loading = False
         self._build()
 
-    # ------------------------------------------------------------------ construction
-    def _form_tab(self, title: str, intro: str, rows: list[tuple[str, str, Any]]) -> QFormLayout:
-        page = QWidget()
-        outer = QVBoxLayout(page)
-        outer.addWidget(heading(title, 2))
-        outer.addWidget(note(intro))
-        form = QFormLayout()
-        for key, label, widget in rows:
-            self.fields[key] = widget
-            form.addRow(label, widget)
-        outer.addLayout(form)
-        outer.addStretch()
-        self.addTab(_scroll(page), title)
-        return form
+    # ------------------------------------------------------------------ page scaffolding
+    def _page(self, key: str, title: str, intro: str, wide: bool = False, scroll: bool | None = None) -> QVBoxLayout:
+        inner = QWidget()
+        inner.setObjectName("settingspage")
+        outer = QHBoxLayout(inner)
+        outer.setContentsMargins(44, 34, 44, 30)
+        column = QWidget()
+        column.setMaximumWidth(980 if wide else 680)
+        lay = QVBoxLayout(column)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        heading = QLabel(title)
+        heading.setObjectName("pagetitle")
+        lead = QLabel(intro)
+        lead.setObjectName("pageintro")
+        lead.setWordWrap(True)
+        lay.addWidget(heading)
+        lay.addSpacing(4)
+        lay.addWidget(lead)
+        lay.addSpacing(20)
+        if key in REVIEW_FOR_PAGE:
+            lay.addWidget(self._review_line(REVIEW_FOR_PAGE[key]))
+            lay.addSpacing(22)
+        body = QVBoxLayout()
+        body.setSpacing(18)
+        scroll = (not wide) if scroll is None else scroll
+        lay.addLayout(body, 0 if scroll else 1)
+        outer.addWidget(column, 1)
+        outer.addStretch(0 if wide else 1)
+        if not scroll:
+            page = inner
+        else:
+            lay.addStretch(1)
+            page = QScrollArea()
+            page.setWidgetResizable(True)
+            page.setFrameShape(QFrame.Shape.NoFrame)
+            page.setWidget(inner)
+        self.pages[key] = page
+        self.titles[key] = title
+        self.addWidget(page)
+        return body
 
-    def _list_tab(self, key: str, title: str, intro: str, multiline=("phones", "notes", "meeting")) -> None:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.addWidget(heading(title, 2))
-        layout.addWidget(note(intro))
-        table = RecordTable(LIST_FIELDS[key], multiline)
-        self.tables[key] = table
-        layout.addWidget(table, 1)
-        if key in REVIEW_LABELS:
-            row = QHBoxLayout()
-            self.fields[f"review:{key}"] = note("")
-            row.addWidget(self.fields[f"review:{key}"])
-            row.addStretch()
-            row.addWidget(button("Mark as reviewed today", lambda k=key: self._mark_reviewed(k)))
-            layout.addLayout(row)
-        self.addTab(page, title)
+    def _field(self, body: QVBoxLayout, key: str, label: str, widget, help_text: str = "") -> None:
+        box = QVBoxLayout()
+        box.setSpacing(6)
+        title = QLabel(label)
+        title.setObjectName("fieldlabel")
+        box.addWidget(title)
+        box.addWidget(widget)
+        if help_text:
+            hint = QLabel(help_text)
+            hint.setObjectName("faint")
+            hint.setWordWrap(True)
+            box.addWidget(hint)
+        body.addLayout(box)
+        self.fields[key] = widget
+        self._watch(widget)
 
+    def _watch(self, widget) -> None:
+        if isinstance(widget, QLineEdit):
+            widget.textChanged.connect(self._dirty)
+        elif isinstance(widget, QPlainTextEdit):
+            widget.textChanged.connect(self._dirty)
+        elif isinstance(widget, QComboBox):
+            widget.currentIndexChanged.connect(self._dirty)
+        elif isinstance(widget, AssetField):
+            widget.changed.connect(self._dirty)
+        elif isinstance(widget, RecordList):
+            widget.changed.connect(self._dirty)
+
+    def _dirty(self, *_) -> None:
+        if not self._loading:
+            self.changed.emit()
+
+    def _review_line(self, category: str) -> QFrame:
+        frame = QFrame()
+        frame.setObjectName("reviewline")
+        lay = QHBoxLayout(frame)
+        lay.setContentsMargins(14, 10, 10, 10)
+        glyph = QLabel()
+        glyph.setPixmap(icon("clock", T["fg.muted"], 16).pixmap(16, 16))
+        lay.addWidget(glyph)
+        text = QLabel("")
+        text.setWordWrap(True)
+        lay.addWidget(text, 1)
+        button = QPushButton("Mark as reviewed")
+        button.setIcon(icon("check", T["fg.default"], 15))
+        button.clicked.connect(lambda: self._mark_reviewed(category))
+        lay.addWidget(button)
+        self.review_lines[category] = (frame, text, button)
+        return frame
+
+    # ------------------------------------------------------------------ pages
     def _build(self) -> None:
         s = self.studio
-        seal = AssetField(s, "seal", "Church seal shown on the cover (PNG with a transparent background works best).")
-        logo = AssetField(s, "logo", "Church logo (optional).")
+        body = self._page("church", "Church identity",
+                          "The church's names, as printed on the cover and in standing lines such as the "
+                          "New Members welcome. These rarely change.")
+        self._field(body, "identity.church_name", "Official church name", _text(placeholder="St. Stephen's Mar Thoma Church"))
+        self._field(body, "identity.short_name", "Short name for welcome lines", _text(placeholder="St. Stephen’s"),
+                    "Used in sentences such as “Warm welcome to the … family”.")
+        self._field(body, "identity.fixed_details", "Other fixed publication details", _text(True))
+
+        body = self._page("publication", "Publication identity",
+                          "The newsletter's name and the church's marks on the cover.")
+        self._field(body, "identity.publication_title", "Newsletter title", _text(placeholder="Stephanian Koinonia"))
+        seal = AssetField(s, "seal", "Shown on the cover. A PNG with a transparent background works best.",
+                          preview_size=88)
+        logo = AssetField(s, "logo", "Optional.", preview_size=64)
         self.assets.update(church_seal_asset=seal, logo_asset=logo)
-        self._form_tab("Church identity", "Printed on the cover and in standing lines such as the New Members welcome.", [
-            ("identity.church_name", "Official church name", _text(placeholder="St. Stephen's Mar Thoma Church")),
-            ("identity.short_name", "Short name for welcome lines", _text(placeholder="St. Stephen’s")),
-            ("identity.publication_title", "Newsletter title", _text(placeholder="Stephanian Koinonia")),
-            ("identity.church_seal_asset", "Church seal", seal),
-            ("identity.seal_ring_top", "Lettering around the seal (top)", _text(placeholder="optional")),
-            ("identity.seal_ring_bottom", "Lettering around the seal (bottom)", _text(placeholder="e.g. city")),
-            ("identity.logo_asset", "Logo", logo),
-            ("identity.fixed_details", "Other fixed publication details", _text(True)),
-        ])
-        self._form_tab("Addresses and contacts", "Printed on the cover and at the top of Contact Details.", [
-            ("contacts.church_address", "Church address", _text(True)),
-            ("contacts.parsonage_address", "Parsonage address", _text(True)),
-            ("contacts.phone_numbers", "Official phone numbers (one per line)", _text(True)),
-            ("contacts.official_email", "Official email", _text()),
-            ("contacts.website", "Website", _text()),
-        ])
-        self._list_tab("office_bearers", "Office bearers",
-                       "Add a row per role. Roles can change at any time; tenure dates help with annual reviews.")
-        self._list_tab("organisations", "Organisations", "Leave empty if there are none; nothing is printed then.")
-        self._list_tab("prayer_groups", "Prayer groups", "Prayer-group contacts printed in the directory.")
-        self._list_tab("fellowships", "Fellowships", "Leave empty if there are none; nothing is printed then.")
-        qr = AssetField(s, "qr", "Payment QR code image (as issued by the bank).", preview_size=110)
+        self._field(body, "identity.church_seal_asset", "Church seal", seal)
+        row = QHBoxLayout()
+        row.setSpacing(16)
+        top, bottom = _text(placeholder="optional"), _text(placeholder="e.g. city")
+        for key, label, w in (("identity.seal_ring_top", "Lettering around the seal (top)", top),
+                              ("identity.seal_ring_bottom", "Lettering around the seal (bottom)", bottom)):
+            col = QVBoxLayout()
+            self._field(col, key, label, w)
+            row.addLayout(col)
+        body.addLayout(row)
+        self._field(body, "identity.logo_asset", "Logo", logo)
+
+        body = self._page("contacts", "Addresses and contacts",
+                          "Printed on the cover and at the top of the Contact Details page.")
+        self._field(body, "contacts.church_address", "Church address", _text(True))
+        self._field(body, "contacts.parsonage_address", "Parsonage address", _text(True))
+        self._field(body, "contacts.phone_numbers", "Official phone numbers", _text(True), "One number per line.")
+        self._field(body, "contacts.official_email", "Official email", _text())
+        self._field(body, "contacts.website", "Website", _text())
+
+        intros = {"office_bearers": "The Vicar and office bearers printed in the directory. Roles are free text — add "
+                                    "as many as the parish has. Tenure dates help the yearly review.",
+                  "organisations": "Organisations and their coordinators, printed in the directory.",
+                  "prayer_groups": "Prayer groups and their contact people, printed in the directory.",
+                  "fellowships": "Fellowships and their coordinators, printed in the directory."}
+        titles = {"office_bearers": "Office bearers", "organisations": "Organisations",
+                  "prayer_groups": "Prayer groups", "fellowships": "Fellowships"}
+        for key, (noun, plural, title_key, subtitle, empty) in LIST_PAGES.items():
+            body = self._page(key, titles[key], intros[key], wide=True)
+            fields = [(k, label, "multiline" if k in MULTILINE else "date" if k in DATES else "text")
+                      for k, label in LIST_FIELDS[key]]
+            records = RecordList(fields, noun, title_key, subtitle, plural, empty, studio=s,
+                                 completions={"role": COMMON_ROLES})
+            self.tables[key] = records
+            self._watch(records)
+            body.addWidget(records, 1)
+
+        body = self._page("payments", "Payment and giving",
+                          "Printed on the UPI ID and QR Code page. Confirm these whenever the bank details change, "
+                          "and at least twice a year.")
+        self._field(body, "payments.intro_text", "Introduction", _text(True), "Leave a blank line between paragraphs.")
+        for key, label in (("payments.account_name", "Account name"), ("payments.bank_name", "Bank"),
+                           ("payments.branch", "Branch"), ("payments.account_number", "Account number"),
+                           ("payments.ifsc", "IFSC"), ("payments.upi_id", "UPI ID")):
+            self._field(body, key, label, _text())
+        qr = AssetField(s, "qr", "The QR code image as issued by the bank.", preview_size=110)
         self.assets["payments.qr_asset"] = qr
-        form = self._form_tab("Payment and giving", "Printed on the UPI ID and QR Code page. Confirm periodically.", [
-            ("payments.intro_text", "Introduction (blank line between paragraphs)", _text(True)),
-            ("payments.account_name", "Account name", _text()),
-            ("payments.bank_name", "Bank name", _text()),
-            ("payments.branch", "Branch", _text()),
-            ("payments.account_number", "Account number", _text()),
-            ("payments.ifsc", "IFSC", _text()),
-            ("payments.upi_id", "UPI ID", _text()),
-            ("payments.qr_asset", "Payment QR code", qr),
-        ])
-        self.fields["review:payments"] = note("")
-        form.addRow(self.fields["review:payments"], button("Mark as confirmed today",
-                                                           lambda: self._mark_reviewed("payments")))
-        panel = AssetField(s, "directory-panel", "Optional: a ready-made panel image used instead of the text below.")
+        self._field(body, "payments.qr_asset", "Payment QR code", qr)
+
+        body = self._page("directory_app", "Parish Directory App",
+                          "How members sign in to the parish directory app, printed on the last page.",
+                          wide=True, scroll=True)
+        cols = QHBoxLayout()
+        cols.setSpacing(36)
+        left = QVBoxLayout()
+        left.setSpacing(18)
+        self._field(left, "directory_app.app_name", "App name", _text())
+        self._field(left, "directory_app.member_login_url", "Member login address", _text())
+        self._field(left, "directory_app.instructions", "Member instructions", _text(True))
+        panel = AssetField(s, "directory-panel", "Optional: a ready-made panel printed instead of the text.",
+                           preview_size=80)
         self.assets["directory_app.panel_asset"] = panel
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.addWidget(heading("Parish Directory App", 2))
-        form = QFormLayout()
-        for key, label, widget in [("directory_app.app_name", "App name", _text()),
-                                   ("directory_app.member_login_url", "Member login address", _text()),
-                                   ("directory_app.instructions", "Member instructions", _text(True)),
-                                   ("directory_app.panel_asset", "Panel image", panel)]:
-            self.fields[key] = widget
-            form.addRow(label, widget)
-        layout.addLayout(form)
-        layout.addWidget(note("QR codes (e.g. App Store, Google Play) with a short label under each:"))
-        self.qr_rows: list[tuple[QLineEdit, AssetField]] = []
-        for i in range(3):
-            label, field = QLineEdit(), AssetField(s, "qr", f"QR code {i + 1}", preview_size=70)
-            label.setPlaceholderText("Label, e.g. App Store")
-            row = QHBoxLayout()
-            row.addWidget(label)
-            row.addWidget(field, 1)
-            layout.addLayout(row)
-            self.qr_rows.append((label, field))
-        layout.addWidget(note("Store links"))
-        self.tables["store_links"] = RecordTable((("label", "Store"), ("url", "Link")))
-        layout.addWidget(self.tables["store_links"])
-        self.addTab(_scroll(page), "Parish Directory App")
-        photo = AssetField(s, "vicar-photo", "Vicar's photograph for the Vicar's Message page.", preview_size=110)
-        signature = AssetField(s, "signature", "Optional signature image (otherwise the sign-off name is "
-                                               "set in the signature typeface).")
-        background = AssetField(s, "background", "Faint page-background artwork printed behind every page.",
-                                preview_size=110)
-        self.assets.update({"publication_assets.vicar_photo": photo, "publication_assets.vicar_signature": signature,
-                            "publication_assets.background_artwork": background})
+        right = QVBoxLayout()
+        self._field(right, "directory_app.panel_asset", "Panel image", panel)
+        right.addStretch()
+        cols.addLayout(left, 3)
+        cols.addLayout(right, 2)
+        body.addLayout(cols)
+        for key, heading, fields, noun, title_key, subtitle, plural, empty, completions in (
+                ("qr_assets", "QR codes", (("label", "Label under the code", "text"), ("asset", "QR code image", "asset")),
+                 "QR code", "label", (), "QR codes", "No QR codes yet. Add the App Store and Google Play codes.",
+                 {"label": ("App Store", "Google Play")}),
+                ("store_links", "Store links", (("label", "Store", "text"), ("url", "Link", "text")), "link", "label",
+                 ("url",), "links", "No store links.", {})):
+            label = QLabel(heading)
+            label.setObjectName("sectiontitle")
+            body.addSpacing(8)
+            body.addWidget(label)
+            records = RecordList(fields, noun, title_key, subtitle, plural, empty, studio=s, completions=completions)
+            records.setMinimumHeight(300 if key == "qr_assets" else 230)
+            self.tables[key] = records
+            self._watch(records)
+            body.addWidget(records)
+
+        body = self._page("vicar", "The Vicar's photo and signature",
+                          "Printed on the Vicar's Message page. Review these when the Vicar changes.")
+        photo = AssetField(s, "vicar-photo", "A portrait photograph; it is printed about 3.5 × 3.9 cm.", preview_size=120)
+        signature = AssetField(s, "signature", "Optional. Otherwise the sign-off name is set in the signature typeface.")
+        self.assets.update({"publication_assets.vicar_photo": photo, "publication_assets.vicar_signature": signature})
+        self._field(body, "publication_assets.vicar_photo", "Photograph", photo)
+        self._field(body, "publication_assets.vicar_signature", "Signature", signature)
+
+        body = self._page("template", "Template and typography",
+                          "The Koinonia template's typefaces and page background. These shape every issue; only the "
+                          "accent colours change between issues.")
+        background = AssetField(s, "background", "Faint artwork printed behind every page.", preview_size=110)
+        self.assets["publication_assets.background_artwork"] = background
+        self._field(body, "publication_assets.background_artwork", "Page background", background)
         placement = QComboBox()
         placement.addItem("Fill the page", "cover")
         placement.addItem("Koinonia 2026 template position", "template")
-        self.fields["publication_assets.background_placement"] = placement
-        self.font_status = note("")
-        form = self._form_tab("Publication assets", "Reusable images and the Koinonia typefaces.", [
-            ("publication_assets.vicar_photo", "Vicar's photo", photo),
-            ("publication_assets.vicar_signature", "Vicar's signature", signature),
-            ("publication_assets.background_artwork", "Page background", background),
-            ("publication_assets.background_placement", "Background position", placement),
-        ])
-        form.addRow(heading("Koinonia typefaces", 2))
-        form.addRow(note("The newsletter's typefaces (Aptos, Agency FB, Daytona, Candara, Rastanty Cortez) cannot be "
+        self._field(body, "publication_assets.background_placement", "Background position", placement)
+        heading = QLabel("Typefaces")
+        heading.setObjectName("sectiontitle")
+        body.addSpacing(6)
+        body.addWidget(heading)
+        explain = QLabel("The newsletter's typefaces (Aptos, Agency FB, Daytona, Candara, Rastanty Cortez) cannot be "
                          "shipped with the application. Import them, and the page background, from a previous "
-                         "Koinonia PDF produced by the parish. Until then open-licence look-alikes are used."))
-        form.addRow(self.font_status, button("Import design from a previous Koinonia PDF…", self._import_design))
+                         "Koinonia PDF produced by the parish. Until then open-licence look-alikes are used.")
+        explain.setObjectName("muted")
+        explain.setWordWrap(True)
+        body.addWidget(explain)
+        self.font_status = QLabel("")
+        self.font_status.setObjectName("muted")
+        body.addWidget(self.font_status)
+        importer = QPushButton("Import the design from a previous Koinonia PDF…")
+        importer.setIcon(icon("upload-simple", T["fg.default"], 16))
+        importer.clicked.connect(self._import_design)
+        body.addWidget(importer, 0, Qt.AlignmentFlag.AlignLeft)
+
+    # ------------------------------------------------------------------ navigation
+    def show_page(self, key: str) -> None:
+        if key in self.pages:
+            self.setCurrentWidget(self.pages[key])
+
+    def current_key(self) -> str:
+        current = self.currentWidget()
+        return next((k for k, w in self.pages.items() if w is current), "")
 
     # ------------------------------------------------------------------ data binding
     @staticmethod
@@ -190,33 +337,53 @@ class ProfileEditor(QTabWidget):
         data[parts[-1]] = value
 
     def load(self, profile: dict[str, Any]) -> None:
-        self.profile = copy.deepcopy(profile)
-        for key, widget in self.fields.items():
-            if key.startswith("review:"):
-                continue
-            value = self._path_get(self.profile, key)
-            if isinstance(widget, AssetField):
-                widget.set_value(value or "")
-            elif isinstance(widget, QComboBox):
-                widget.setCurrentIndex(1 if isinstance(value, dict) or value == "template" else 0)
-            else:
-                _set(widget, "\n".join(value) if isinstance(value, list) else str(value or ""))
-        self.tables["office_bearers"].set_records(self.profile["leadership"].get("office_bearers", []))
-        for key in ("organisations", "prayer_groups", "fellowships"):
-            self.tables[key].set_records(self.profile.get(key, []))
-        self.tables["store_links"].set_records(self.profile["directory_app"].get("store_links", []))
-        qrs = self.profile["directory_app"].get("qr_assets", [])
-        for i, (label, field) in enumerate(self.qr_rows):
-            label.setText(qrs[i].get("label", "") if i < len(qrs) else "")
-            field.set_value(qrs[i].get("asset", "") if i < len(qrs) else "")
-        self._refresh_status()
+        self._loading = True
+        try:
+            self.profile = copy.deepcopy(profile)
+            for key, widget in self.fields.items():
+                value = self._path_get(self.profile, key)
+                if isinstance(widget, AssetField):
+                    widget.set_value(value or "")
+                elif isinstance(widget, QComboBox):
+                    widget.setCurrentIndex(1 if isinstance(value, dict) or value == "template" else 0)
+                else:
+                    _set(widget, "\n".join(value) if isinstance(value, list) else str(value or ""))
+            self.tables["office_bearers"].set_records(self.profile.get("leadership", {}).get("office_bearers", []))
+            for key in ("organisations", "prayer_groups", "fellowships"):
+                self.tables[key].set_records(self.profile.get(key, []))
+            app = self.profile.get("directory_app", {})
+            self.tables["store_links"].set_records(app.get("store_links", []))
+            self.tables["qr_assets"].set_records(app.get("qr_assets", []))
+            self._refresh_status()
+        finally:
+            self._loading = False
 
     def _refresh_status(self) -> None:
         review = self.profile.get("review", {})
-        for key in ("office_bearers", "organisations", "prayer_groups", "fellowships", "payments"):
-            label = self.fields.get(f"review:{key}")
-            if label:
-                label.setText(f"Last reviewed: {review.get(key) or 'not yet'}")
+        today = dt.date.today()
+        for category, (frame, text, _button) in self.review_lines.items():
+            stamp = review.get(category, "")
+            months = REVIEW_POLICY_MONTHS.get(category) or 12
+            try:
+                reviewed = dt.date.fromisoformat(stamp)
+            except (TypeError, ValueError):
+                reviewed = None
+            if reviewed is None:
+                text.setText(f"{REVIEW_LABELS.get(category, 'These details')} have not been reviewed yet. They stay in use "
+                             "until you change them.")
+                tone = "due"
+            else:
+                due = _add_months(reviewed, months)
+                if due <= today:
+                    text.setText(f"Reviewed {reviewed:%d %b %Y}. Due for review since {due:%b %Y} — still in use; "
+                                 "confirm they are current.")
+                    tone = "due"
+                else:
+                    text.setText(f"Reviewed {reviewed:%d %b %Y}  ·  next review {due:%b %Y}")
+                    tone = ""
+            frame.setProperty("tone", tone)
+            frame.style().unpolish(frame)
+            frame.style().polish(frame)
         fonts = self.profile.get("publication_assets", {}).get("template_fonts", {})
         self.font_status.setText(f"{len(fonts)} Koinonia typeface(s) imported." if fonts
                                  else "Using open-licence look-alike typefaces.")
@@ -224,8 +391,6 @@ class ProfileEditor(QTabWidget):
     def collect(self) -> dict[str, Any]:
         profile = copy.deepcopy(self.profile)
         for key, widget in self.fields.items():
-            if key.startswith("review:"):
-                continue
             if isinstance(widget, AssetField):
                 value: Any = widget.value
             elif isinstance(widget, QComboBox):
@@ -240,17 +405,19 @@ class ProfileEditor(QTabWidget):
                 if key == "contacts.phone_numbers":
                     value = [line.strip() for line in value.split("\n") if line.strip()]
             self._path_set(profile, key, value)
-        profile["leadership"]["office_bearers"] = self.tables["office_bearers"].records()
+        profile.setdefault("leadership", {})["office_bearers"] = self.tables["office_bearers"].records()
         for key in ("organisations", "prayer_groups", "fellowships"):
             profile[key] = self.tables[key].records()
-        profile["directory_app"]["store_links"] = self.tables["store_links"].records()
-        profile["directory_app"]["qr_assets"] = [{"label": label.text().strip(), "asset": field.value}
-                                                 for label, field in self.qr_rows if field.value]
+        app = profile.setdefault("directory_app", {})
+        app["store_links"] = self.tables["store_links"].records()
+        app["qr_assets"] = [{"label": r.get("label", "").strip(), "asset": r.get("asset", "")}
+                            for r in self.tables["qr_assets"].records() if r.get("asset")]
         return profile
 
-    def _mark_reviewed(self, key: str) -> None:
-        self.profile = mark_reviewed(self.collect(), key, dt.date.today())
+    def _mark_reviewed(self, category: str) -> None:
+        self.profile = mark_reviewed(self.collect(), category, dt.date.today())
         self._refresh_status()
+        self.reviewed.emit(category)
 
     def _import_design(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Previous Koinonia PDF", "", "PDF (*.pdf)")
@@ -259,7 +426,7 @@ class ProfileEditor(QTabWidget):
         try:
             self.studio.save_profile(self.collect())
             messages = self.studio.import_template_design(path)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - reported to the administrator
             show_error(self, "Could not import the design", exc)
             return
         self.load(self.studio.profile())

@@ -194,7 +194,7 @@ QHeaderView::section {{ background: transparent; color: {t['fg.subtle']}; font-s
 QTableCornerButton::section {{ background: transparent; border: none; }}
 QListWidget::item {{ border-radius: {r['l2']}px; }}
 QListWidget#settingsnav {{ background: transparent; border: none; padding: 0; }}
-QListWidget#settingsnav::item {{ padding: 7px 12px; margin: 1px 0; color: {t['fg.muted']}; border-radius: {r['l2']}px; }}
+QListWidget#settingsnav::item {{ padding: 5px 12px; margin: 1px 0; color: {t['fg.muted']}; border-radius: {r['l2']}px; }}
 QListWidget#settingsnav::item:hover {{ color: {t['fg.default']}; background: rgba(29,26,35,0.04); }}
 QListWidget#settingsnav::item:selected {{ background: {t['surface']}; color: {t['fg.default']}; border: 1px solid {t['border']}; }}
 QListWidget#records {{ background: transparent; border: none; }}
@@ -246,7 +246,7 @@ QLabel#empty {{ font-family: "{SERIF}"; font-style: italic; color: {t['fg.subtle
 
 /* Settings */
 QFrame#settingsside {{ background: {t['panel']}; border-right: 1px solid {t['border']}; }}
-QLabel#navgroup {{ font-family: "{SERIF}"; font-style: italic; color: {t['fg.subtle']}; font-size: {f['md']}px; padding: 14px 12px 4px; }}
+QLabel#navgroup {{ font-family: "{SERIF}"; font-style: italic; color: {t['fg.subtle']}; font-size: {f['md']}px; padding: 0 12px 6px; }}
 QFrame#savebar {{ background: {t['canvas']}; border-top: 1px solid {t['border']}; }}
 QFrame#recordpanel {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: {r['l3']}px; }}
 QLabel#monogram {{ background: {t['accent.subtle']}; color: {t['accent.fg']}; border-radius: 8px;
