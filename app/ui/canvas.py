@@ -208,6 +208,7 @@ class CanvasBridge(QObject):
         folder = Path(tempfile.mkdtemp(prefix="koinonia-drop-", dir=str(self.ws.studio.store.new_work_dir("drop"))))
         target = folder / Path(filename).name
         target.write_bytes(raw)
+        self.ws.document.just_placed = slot
         return self._do(lambda: self.session.set_slot(slot, target, label))
 
     @Slot(str, result=str)

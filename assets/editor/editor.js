@@ -48,10 +48,14 @@
     $("#doc-css").textContent = data.css;
     closePopover();
     hideTools();
-    var pages = $("#pages");
-    pages.innerHTML = "";
-    pages.style.transform = "none";  // lay out and paginate at 100%: zoom must never change line breaks
-    pages.appendChild(buildCover(data));
+    // Lay the new pages out off-screen (at 100%: zoom must never change line breaks) and swap them in
+    // only when they are complete, so an edit never flashes an empty canvas.
+    var wrap = $("#stage-wrap");
+    if (!wrap) { wrap = el("div", ""); wrap.id = "stage-wrap"; document.body.appendChild(wrap); }
+    wrap.innerHTML = "";
+    var stage = el("div", "pages-stage");
+    wrap.appendChild(stage);
+    stage.appendChild(buildCover(data));
     var flow = $("#flow");
     flow.innerHTML = data.flow;
     originals = {};
@@ -61,20 +65,23 @@
     });
     var bodies = el("div", "");
     bodies.id = "body-pages";
-    pages.appendChild(bodies);
+    stage.appendChild(bodies);
     void flow.offsetHeight;  // lay out once so every typeface in use starts loading
     var token = ++renderToken;
-    whenLoaded(flow).then(function () {
+    whenLoaded(flow, stage).then(function () {
       if (token !== renderToken) return;  // a newer update arrived meanwhile
       var count = window.KoinoniaPaginate(flow, bodies, { background: data.background });
       flow.innerHTML = "";
+      var pages = $("#pages");
+      pages.replaceChildren.apply(pages, Array.prototype.slice.call(stage.childNodes));
+      wrap.innerHTML = "";
       afterPaginate(data, count, keepScroll);
     });
   }
 
-  function whenLoaded(root) {
+  function whenLoaded(root, stage) {
     var waits = [document.fonts ? document.fonts.ready : Promise.resolve()];
-    $$("img", root).concat($$("#pages img")).forEach(function (img) {
+    $$("img", root).concat($$("img", stage)).forEach(function (img) {
       if (!img.complete) waits.push(new Promise(function (ok) { img.onload = img.onerror = ok; }));
     });
     return Promise.all(waits).then(function () { return document.fonts ? document.fonts.ready : null; });
@@ -91,6 +98,13 @@
   function afterPaginate(data, count, keepScroll) {
     applyZoom();
     applyWarnings();
+    document.body.classList.toggle("ed-reduce", !!data.reduce_motion);
+    if (data.just_placed) {
+      var placed = data.just_placed.split("/")[0] === "app_qr" ? $$("#pages img[data-slot^='app_qr/']").pop()
+        : (document.querySelector("#pages img[data-slot='" + data.just_placed + "']") ||
+           (data.just_placed === "cover" ? document.querySelector("#pages .cover-sheet .art") : null));
+      if (placed) { placed.classList.add("ed-arrived"); setTimeout(function () { placed.classList.remove("ed-arrived"); }, 900); }
+    }
     trackList = $$("#pages [data-section], #pages [data-anchor], #pages .cover-sheet");
     var pageMap = {cover: 1};
     $$("#pages .sheet").forEach(function (sheet, i) {

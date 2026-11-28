@@ -271,6 +271,8 @@ class EditorDocument:
             if bg and bg.exists() else None,
             "tokens": tokens, "palette": palette,
             "provisional": unresolved,
+            "just_placed": self.__dict__.pop("just_placed", ""),
+            "reduce_motion": _reduce_motion(),
             "warnings": self.session.slot_warnings(),
             "slots": {k: {"label": v.label, "lifecycle": v.lifecycle} for k, v in SLOTS.items()},
         }
@@ -300,6 +302,14 @@ class EditorDocument:
     @staticmethod
     def base_url() -> str:
         return WEB.resolve().as_uri() + "/"
+
+
+def _reduce_motion() -> bool:
+    try:
+        from ..ui import motion
+        return motion.reduced()
+    except Exception:  # noqa: BLE001 - outside the application there is no motion preference
+        return False
 
 
 def payload_json(payload: dict[str, Any]) -> str:

@@ -12,6 +12,9 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 #pages { width: calc(595.32pt + 64px); padding: 36px 0 80px; display: flex; flex-direction: column;
          align-items: center; gap: 36px; transform-origin: 0 0; }
 #body-pages { display: contents; }
+/* off-screen staging: new pages are laid out here, then swapped in whole */
+#stage-wrap { position: fixed; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.pages-stage { width: calc(595.32pt + 64px); display: flex; flex-direction: column; align-items: center; gap: 36px; }
 #flow { position: absolute; left: -30000px; top: 0; width: 523.44pt; visibility: hidden; }
 
 .sheet { position: relative; flex: none; width: 595.32pt; height: 841.92pt; background: #fff; overflow: hidden;
@@ -175,8 +178,14 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 @keyframes edpanel { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .ed-btn:active, #ed-fmt button:active, #ed-rowtools button:active, #ed-slotbar button:active { transform: translateY(1px); }
 .ed-tray, .ed-cover-tools { transition: opacity .2s var(--ed-ease); }
+/* an image placed or replaced settles into the page */
+.ed-arrived { animation: edarrive var(--ed-slow) var(--ed-ease); }
+@keyframes edarrive { from { opacity: 0.25; filter: saturate(0.4); } to { opacity: 1; filter: none; } }
+.cover-sheet .art.ed-arrived { animation-duration: 420ms; }
+body.ed-reduce *, body.ed-reduce *::before, body.ed-reduce *::after {
+  animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  #ed-pop, #ed-fmt, #ed-rowtools, #ed-slotbar, #ed-toast.show, .ed-flash { animation: none !important; }
+  #ed-pop, #ed-fmt, #ed-rowtools, #ed-slotbar, #ed-toast.show, .ed-flash, .ed-arrived { animation: none !important; }
   .ed-btn, .ed-tray, .ed-cover-tools { transition: none !important; }
 }
 

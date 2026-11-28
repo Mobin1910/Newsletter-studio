@@ -760,6 +760,7 @@ class Workspace(QWidget):
         return title, "This issue only. Your changes are recorded; the uploaded files are not altered."
 
     def browse_slot(self, slot: str, label: str = "", path: str | None = None) -> None:
+        self.document.just_placed = slot
         spec = SLOTS.get(slot.split("/")[0])
         if path is None:
             path, _ = QFileDialog.getOpenFileName(self, spec.label if spec else "Choose an image", "",
@@ -781,10 +782,39 @@ class Workspace(QWidget):
 
     def toggle_tray(self, show: bool | None = None) -> None:
         show = (not self.tray.isVisible()) if show is None else show
-        self.tray.setVisible(show)
+        self.sources_btn.setChecked(show)
         if show and self.session:
             self.tray.refresh()
-        self.sources_btn.setChecked(show)
+        if show == self.tray.isVisible() or not self.isVisible() or motion.reduced():
+            self.tray.setVisible(show)
+            return
+        width = 320
+        if show:
+            self.tray.setMinimumWidth(0)
+            self.tray.setVisible(True)
+            sizes = self.splitter.sizes()
+            self.splitter.setSizes(sizes[:2] + [0])
+
+        def step(v):
+            sizes = self.splitter.sizes()
+            delta = round(v) - sizes[2]
+            self.splitter.setSizes([sizes[0], max(200, sizes[1] - delta), round(v)])
+
+        def done():
+            self.tray.setMinimumWidth(270 if show else 0)
+            if not show:
+                self.tray.setVisible(False)
+
+        self._tray_anim = QVariantAnimation(self)
+        self._tray_anim.setStartValue(0.0 if show else float(self.splitter.sizes()[2]))
+        self._tray_anim.setEndValue(float(width) if show else 0.0)
+        self._tray_anim.setDuration(motion.duration("slow"))
+        self._tray_anim.setEasingCurve(motion.easing("ease" if show else "ease.exit"))
+        self._tray_anim.valueChanged.connect(step)
+        self._tray_anim.finished.connect(done)
+        if not show:
+            self.tray.setMinimumWidth(0)
+        self._tray_anim.start()
 
     def apply_zoom(self) -> None:
         """Zoom scales the finished pages; layout and page breaks are always computed at 100%."""
