@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "selection_policy": "no-repeat-until-cycle-exhausted",
+  "cycle_boundary_must_differ_from_previous_issue": true,
+  "default_mode": "automatic",
+  "approved_theme_ids": ["purple"],
+  "note": "Purple is the only currently approved palette. Add and approve the remaining palettes before rotating successive issues. The app must block a repeat if insufficient approved palettes exist."
+}
