@@ -281,12 +281,14 @@ class EditorDocument:
         css = (WEB / "editor.css").resolve().as_uri()
         scripts = "".join(f"<script src='{(WEB / name).resolve().as_uri()}'></script>"
                           for name in ("paginate.js", "editor.js"))
+        from ..ui.theme import css_variables  # design tokens only (no Qt import)
         return ("<!doctype html><html><head><meta charset='utf-8'>"
+                f"<style id='ed-tokens'>{css_variables()}</style>"
                 "<style id='doc-css'></style>"
                 f"<link rel='stylesheet' href='{css}'>"
                 "<script src='qrc:///qtwebchannel/qwebchannel.js'></script>"
                 f"{scripts}</head><body class='ed-canvas'>"
-                                "<div id='zoomwrap'><div id='pages'></div></div><div id='flow' aria-hidden='true'></div>"
+                "<div id='zoomwrap'><div id='pages'></div></div><div id='flow' aria-hidden='true'></div>"
                 "</body></html>")
 
     @staticmethod

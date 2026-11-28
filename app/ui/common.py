@@ -11,29 +11,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHea
                                QPlainTextEdit, QPushButton, QStyledItemDelegate, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
-ACCENT = "#7030A0"
-APP_QSS = f"""
-QWidget {{ font-size: 13px; }}
-QMainWindow, QDialog {{ background: #faf8fc; }}
-QLabel#h1 {{ font-size: 24px; font-weight: 600; color: {ACCENT}; }}
-QLabel#h2 {{ font-size: 17px; font-weight: 600; color: #2b2233; margin-top: 6px; }}
-QLabel#muted {{ color: #6b6473; }}
-QLabel#warn {{ color: #8a5300; }}
-QLabel#error {{ color: #b00020; }}
-QLabel#ok {{ color: #1d6b38; }}
-QPushButton {{ padding: 6px 14px; border: 1px solid #cfc6d8; border-radius: 6px; background: #fff; }}
-QPushButton:hover {{ border-color: {ACCENT}; }}
-QPushButton#primary {{ background: {ACCENT}; color: #fff; border: none; font-weight: 600; }}
-QPushButton#primary:disabled {{ background: #bfa8d2; }}
-QPushButton#big {{ padding: 16px 22px; font-size: 15px; text-align: left; }}
-QListWidget#steps {{ background: #f1ebf6; border: none; font-size: 14px; }}
-QListWidget#steps::item {{ padding: 10px 12px; }}
-QListWidget#steps::item:selected {{ background: {ACCENT}; color: #fff; }}
-QTableWidget {{ background: #fff; gridline-color: #e3dce9; }}
-QHeaderView::section {{ background: #ece3f4; padding: 4px; border: none; font-weight: 600; }}
-QGroupBox {{ font-weight: 600; border: 1px solid #e3dce9; border-radius: 8px; margin-top: 10px; padding: 10px; }}
-QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; }}
-"""
+from .theme import T, qss
+
+ACCENT = T["accent.solid"]
+APP_QSS = qss()
 
 
 def heading(text: str, level: int = 1) -> QLabel:
@@ -203,7 +184,7 @@ class AssetField(QWidget):
         self.preview = QLabel()
         self.preview.setFixedSize(preview_size, preview_size)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setStyleSheet("background:#fff;border:1px solid #ddd;")
+        self.preview.setStyleSheet(f"background:{T['surface']};border:1px solid {T['border.outline']};border-radius:4px;")
         self.caption = note(caption)
         choose, clear = QPushButton("Choose file…"), QPushButton("Remove")
         choose.clicked.connect(self.choose)

@@ -66,7 +66,7 @@ class OnboardingDialog(QDialog):
             self.studio.save_profile(profile)
             self.status.setObjectName("error")
             self.status.setText("Still needed: " + "; ".join(missing))
-            self.status.setStyleSheet("color:#b00020")
+            self.status.setStyleSheet("")
             return
         try:
             self.studio.finish_onboarding(profile)

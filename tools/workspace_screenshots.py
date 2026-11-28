@@ -98,6 +98,21 @@ def main(out: Path) -> list[Path]:
     ws = d.ws
     shots = []
 
+    # 0. start page and settings (secondary windows)
+    window.show_dashboard()
+    wait(ms=500)
+    shots.append(d.shot(out / "00a-start-page.png"))
+    from app.ui.settings import SettingsDialog
+    settings = SettingsDialog(studio, window, "Parish details:office_bearers")
+    settings.resize(1120, 760)
+    settings.show()
+    wait(ms=600)
+    shots.append(d.shot(out / "00b-settings.png", settings))
+    settings.close()
+    window.open_issue(ISSUE)
+    wait(lambda: ws.page_count > 0)
+    wait(ms=600)
+
     # 2a. cover, empty slot
     shots.append(d.shot(out / "02a-cover-empty-slot.png"))
     # 2b. cover with artwork, position/zoom tools showing

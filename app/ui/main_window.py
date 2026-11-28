@@ -5,29 +5,16 @@ from pathlib import Path
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMainWindow,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMainWindow,
                                QMessageBox, QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
 from ..services.studio import WorkflowError
 from ..version import APP_NAME, APP_VERSION
 from .common import show_error
+from .theme import qss
 from .settings import OnboardingDialog, SettingsDialog
 from .workspace import NewIssueDialog, Workspace
-
-START_QSS = """
-QWidget#start { background: #f6f4f8; }
-QLabel#title { font-size: 22px; font-weight: 600; color: #2b2233; }
-QLabel#sub, QLabel#foot { color: #6b6473; }
-QLabel#warn { color: #8a5300; }
-QPushButton#primary { background: #7030A0; color: #fff; border: none; border-radius: 4px; padding: 7px 16px; font-weight: 600; }
-QPushButton#primary:hover { background: #5e2788; }
-QPushButton#plain { background: #fff; border: 1px solid #d9d0e2; border-radius: 4px; padding: 6px 12px; }
-QPushButton#plain:hover { border-color: #7030A0; }
-QTableWidget { background: #fff; border: 1px solid #e3dde8; gridline-color: #efeaf2; }
-QHeaderView::section { background: #faf8fb; border: none; border-bottom: 1px solid #e3dde8; padding: 5px; color: #4a4152; }
-"""
-
 
 class StartPage(QWidget):
     """Create or open an issue. History, settings and the workbook template are secondary."""
@@ -36,7 +23,6 @@ class StartPage(QWidget):
         super().__init__()
         self.window = window
         self.setObjectName("start")
-        self.setStyleSheet(START_QSS)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(48, 36, 48, 20)
         self.title = QLabel()
@@ -164,6 +150,9 @@ class MainWindow(QMainWindow):
         self.studio = studio
         self.setWindowTitle(APP_NAME)
         self.resize(1400, 900)
+        app = QApplication.instance()
+        if app is not None and not app.styleSheet():
+            app.setStyleSheet(qss())  # the Park UI-based design system
         self.stack = QStackedWidget()
         self.start = StartPage(self)
         self.workspace = Workspace(studio)

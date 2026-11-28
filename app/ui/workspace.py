@@ -23,36 +23,9 @@ from ..services.studio import WorkflowError
 from .canvas import DocumentCanvas
 from .common import run_in_background, show_error
 
-ACCENT = "#7030A0"
-STATUS_COLOUR = {"ready": "#2e7d4f", "missing": "#b3261e", "partial": "#b26a00", "review": "#b26a00",
-                 "excluded": "#9a93a1"}
-WORKSPACE_QSS = f"""
-QWidget#workspace {{ background: #f6f4f8; }}
-QFrame#toolbar {{ background: #ffffff; border-bottom: 1px solid #e3dde8; }}
-QFrame#toolbar QLabel#identity {{ color: #2b2233; font-weight: 600; }}
-QFrame#toolbar QLabel#muted, QLabel#saved {{ color: #6b6473; }}
-QFrame#toolbar QToolButton {{ border: 1px solid transparent; border-radius: 4px; padding: 4px 8px; color: #2b2233; }}
-QFrame#toolbar QToolButton:hover {{ border-color: #d9d0e2; background: #faf7fc; }}
-QFrame#toolbar QToolButton:checked {{ background: #f1ebf6; border-color: #d9c8e8; }}
-QFrame#toolbar QToolButton:disabled {{ color: #b9b2bf; }}
-QPushButton#generate {{ background: {ACCENT}; color: #fff; border: none; border-radius: 4px; padding: 6px 14px;
-                        font-weight: 600; }}
-QPushButton#generate:hover {{ background: #5e2788; }}
-QPushButton#generate:disabled {{ background: #bfa8d2; }}
-QFrame#vline {{ background: #e3dde8; max-width: 1px; min-width: 1px; }}
-QTreeWidget#sections {{ background: #fbfafc; border: none; border-right: 1px solid #e3dde8; padding-top: 6px; }}
-QTreeWidget#sections::item {{ padding: 5px 4px; border: none; }}
-QTreeWidget#sections::item:selected {{ background: #efe7f5; color: #2b2233; }}
-QTreeWidget#sections::item:hover {{ background: #f5f0f9; }}
-QFrame#tray {{ background: #fbfafc; border-left: 1px solid #e3dde8; }}
-QFrame#source {{ background: #fff; border: 1px solid #e6e0ea; border-radius: 4px; }}
-QFrame#source[feeds="true"] {{ border-color: {ACCENT}; }}
-QLabel#notice {{ background: #fbf4e6; color: #6b4a00; border-bottom: 1px solid #ead7b0; padding: 6px 14px; }}
-QFrame#statusrow {{ background: #ffffff; border-top: 1px solid #e3dde8; }}
-QLabel#status {{ color: #4a4152; }}
-QProgressBar {{ border: none; background: #efe9f3; max-height: 4px; border-radius: 2px; }}
-QProgressBar::chunk {{ background: {ACCENT}; border-radius: 2px; }}
-"""
+from .theme import STATUS_COLOUR, T
+
+ACCENT = T["accent.solid"]
 
 
 def status_dot(colour: str, size: int = 10) -> QIcon:
@@ -105,7 +78,7 @@ class SourceTray(QFrame):
         layout.addLayout(head)
         hint = QLabel("Files this issue was read from. They are never changed and never printed.")
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#6b6473;")
+        hint.setObjectName("muted")
         layout.addWidget(hint)
         row = QHBoxLayout()
         self.import_btn = QPushButton("Import workbook…")
@@ -138,7 +111,7 @@ class SourceTray(QFrame):
             empty = QLabel("No sources yet. Import the quarterly workbook, or attach a Word, PDF or Excel file to a "
                            "section. You can also type content directly on the pages.")
             empty.setWordWrap(True)
-            empty.setStyleSheet("color:#6b6473;")
+            empty.setObjectName("muted")
             self.list_layout.addWidget(empty)
         for s in sources:
             self.list_layout.addWidget(self._card(s, state, titles))
@@ -164,13 +137,13 @@ class SourceTray(QFrame):
         errors = [m for m in s.get("messages", []) if m.get("level") == "error"]
         warnings = [m for m in s.get("messages", []) if m.get("level") == "warning"]
         if errors:
-            text, colour = f"✕ {len(errors)} problem(s) to correct", "#b3261e"
+            text, colour = f"✕ {len(errors)} problem(s) to correct", T["error"]
         elif warnings:
-            text, colour = f"⚠ {len(warnings)} note(s)", "#8a5300"
+            text, colour = f"⚠ {len(warnings)} note(s)", T["warning"]
         elif not s.get("sections"):
-            text, colour = "Nothing could be read from this file", "#b3261e"
+            text, colour = "Nothing could be read from this file", T["error"]
         else:
-            text, colour = "✓ Read", "#2e7d4f"
+            text, colour = "✓ Read", T["success"]
         status = QLabel(text)
         status.setStyleSheet(f"color:{colour};")
         lay.addWidget(status)
@@ -195,7 +168,7 @@ class SourceTray(QFrame):
     def _muted(text: str, wrap: bool = True) -> QLabel:
         label = QLabel(text)
         label.setWordWrap(wrap)
-        label.setStyleSheet("color:#6b6473;")
+        label.setObjectName("muted")
         label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         return label
 
@@ -286,7 +259,7 @@ class ExportDialog(QDialog):
             summary += " · printed with the bundled fallback typefaces (import the template fonts in Parish profile)"
         info = QLabel(summary)
         info.setWordWrap(True)
-        info.setStyleSheet("color:#2e7d4f;" if checks.ok else "color:#b3261e;")
+        info.setObjectName("ok" if checks.ok else "error")
         layout.addWidget(info)
         self.doc = QPdfDocument(self)
         self.doc.load(str(result.output_path))
@@ -349,7 +322,6 @@ class Workspace(QWidget):
         self.page_count = 0
         self.statuses: dict[str, Any] = {}
         self.setObjectName("workspace")
-        self.setStyleSheet(WORKSPACE_QSS)
         self._build()
         self._refresh_timer = QTimer(self)
         self._refresh_timer.setSingleShot(True)
@@ -364,9 +336,10 @@ class Workspace(QWidget):
         bar = QFrame()
         bar.setObjectName("toolbar")
         row = QHBoxLayout(bar)
-        row.setContentsMargins(10, 6, 10, 6)
-        row.setSpacing(4)
+        row.setContentsMargins(8, 6, 10, 6)
+        row.setSpacing(2)
         self.home_btn = tool("☰", "Issues and start page", lambda: self.home_requested.emit())
+        self.home_btn.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         row.addWidget(self.home_btn)
         self.identity = QLabel()
         self.identity.setObjectName("identity")
@@ -400,6 +373,7 @@ class Workspace(QWidget):
         self.zoom.addItems(["Fit width", "50%", "75%", "100%", "125%", "150%"])
         self.zoom.setCurrentIndex(3)
         self.zoom.setToolTip("Zoom")
+        self.zoom.setFixedWidth(104)
         self.zoom.currentIndexChanged.connect(lambda *_: self.apply_zoom())
         row.addWidget(self.zoom)
         row.addStretch()
@@ -536,7 +510,10 @@ class Workspace(QWidget):
         self.notice.setText("Page layout is provisional until these are completed or left out: "
                             + ", ".join(pending) + "." if pending else "")
         self.notice.setVisible(bool(pending))
-        self.palette_btn.setText(f"Palette: {payload['palette']}")
+        self.palette_btn.setText(payload["palette"].replace("Koinonia ", "") + " ▾")
+        self.palette_btn.setIcon(status_dot(payload["tokens"]["primary"], 12))
+        self.palette_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.palette_btn.setToolTip(f"Colour palette for this issue: {payload['palette']}")
         self.refresh_sidebar(state)
         if self.tray.isVisible():
             self.tray.refresh(state)
@@ -559,7 +536,7 @@ class Workspace(QWidget):
             item.setToolTip(0, f"{s.title}: {s.label}" + (f"\n{s.reason}" if s.reason else "")
                             + f"\n{ {'quarterly': 'This issue', 'annual': 'Parish profile, reviewed yearly', 'permanent': 'Parish profile'}[s.lifecycle] }")
             if s.key == "excluded":
-                item.setForeground(0, QBrush(QColor("#9a93a1")))
+                item.setForeground(0, QBrush(QColor(T["fg.subtle"])))
             self.statuses[s.section_id] = s
             for sub_id, title, label, key in s.subsections:
                 child = QTreeWidgetItem([title])
@@ -567,7 +544,7 @@ class Workspace(QWidget):
                 child.setIcon(0, status_dot(STATUS_COLOUR[key], 8))
                 child.setToolTip(0, f"{title}: {label}")
                 if key == "excluded":
-                    child.setForeground(0, QBrush(QColor("#9a93a1")))
+                    child.setForeground(0, QBrush(QColor(T["fg.subtle"])))
                 item.addChild(child)
             self.sidebar.addTopLevelItem(item)
             item.setExpanded(s.section_id in expanded or (bool(s.subsections) and not expanded))
@@ -658,7 +635,7 @@ class Workspace(QWidget):
     def set_message(self, text: str, error: bool = False) -> None:
         self.message.setText(text)
         self.message.setToolTip(text)
-        self.message.setStyleSheet("color:#8a5300;" if error else "")
+        self.message.setStyleSheet(f"color:{T['warning']};" if error else "")
 
     def toggle_tray(self, show: bool | None = None) -> None:
         show = (not self.tray.isVisible()) if show is None else show
@@ -886,7 +863,7 @@ class NewIssueDialog(QDialog):
         self.volume = QSpinBox()
         self.volume.setRange(1, 999)
         self.hint = QLabel("")
-        self.hint.setStyleSheet("color:#6b6473;")
+        self.hint.setObjectName("muted")
         form.addRow("Year", self.year)
         form.addRow("Quarter", self.quarter)
         form.addRow("Volume", self.volume)
