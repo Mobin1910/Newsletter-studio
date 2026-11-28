@@ -1,0 +1,14 @@
+{
+  "id": "blue",
+  "name": "Koinonia Blue",
+  "approval_status": "candidate",
+  "description": "Print-friendly candidate palette. Replaces only the accent colours; text stays black on white.",
+  "tokens": {
+    "primary": "#1F4E8C",
+    "light": "#CADBF2",
+    "accent": "#1F4E8C",
+    "text": "#000000",
+    "border": "#000000",
+    "page_background": "#FFFFFF"
+  }
+}

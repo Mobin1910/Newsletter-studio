@@ -1,0 +1,14 @@
+{
+  "id": "olive",
+  "name": "Koinonia Olive",
+  "approval_status": "candidate",
+  "description": "Print-friendly candidate palette. Replaces only the accent colours; text stays black on white.",
+  "tokens": {
+    "primary": "#566718",
+    "light": "#DEE7B9",
+    "accent": "#566718",
+    "text": "#000000",
+    "border": "#000000",
+    "page_background": "#FFFFFF"
+  }
+}

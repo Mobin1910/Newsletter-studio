@@ -1,0 +1,14 @@
+{
+  "id": "terracotta",
+  "name": "Koinonia Terracotta",
+  "approval_status": "candidate",
+  "description": "Print-friendly candidate palette. Replaces only the accent colours; text stays black on white.",
+  "tokens": {
+    "primary": "#8E4329",
+    "light": "#F3D5C8",
+    "accent": "#8E4329",
+    "text": "#000000",
+    "border": "#000000",
+    "page_background": "#FFFFFF"
+  }
+}

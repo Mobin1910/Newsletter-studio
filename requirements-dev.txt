@@ -1,0 +1,3 @@
+-r requirements.txt
+pdfplumber==0.11.10      # PDF layout validation in tests
+pyinstaller==6.22.3      # packaging

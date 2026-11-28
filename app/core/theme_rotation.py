@@ -51,6 +51,14 @@ def available_theme_ids(theme_ids: Iterable[str], history: Mapping[str, Any]) ->
         )
     return next_cycle, next_options
 
+def recorded_theme(history: Mapping[str, Any], issue_id: str) -> ThemeSelection | None:
+    """Palette already recorded for an issue. Regenerating an issue reuses it."""
+    for row in _history_records(history):
+        if row.get("issue_id") == issue_id:
+            return ThemeSelection(str(row.get("theme_id")), int(row.get("cycle", 1)))
+    return None
+
+
 def select_theme(
     theme_ids: Iterable[str],
     history: Mapping[str, Any],

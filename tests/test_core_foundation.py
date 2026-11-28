@@ -21,7 +21,9 @@ class IssueMetadataTests(unittest.TestCase):
         issue = IssueMetadata(2027, 1, 64)
         self.assertEqual(issue.months, ("January", "February", "March"))
         self.assertEqual(issue.issue_id, "2027-Q1")
-        self.assertEqual(issue.cover_period, "January – March 2027")
+        self.assertEqual(issue.cover_period, "Jan - Mar Quarter, 2027")
+        self.assertEqual(issue.cover_volume, "Vol. 64")
+        self.assertEqual(issue.period_long, "January – March 2027")
         cover = build_cover_metadata(issue, {
             "identity": {"church_name": "Example Church", "church_seal_asset": "seal.png"},
             "contacts": {"church_address": "Church Road", "official_email": "office@example.org"},

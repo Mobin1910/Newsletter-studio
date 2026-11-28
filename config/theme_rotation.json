@@ -3,6 +3,26 @@
   "selection_policy": "no-repeat-until-cycle-exhausted",
   "cycle_boundary_must_differ_from_previous_issue": true,
   "default_mode": "automatic",
-  "approved_theme_ids": ["purple"],
-  "note": "Purple is the only currently approved palette. Add and approve the remaining palettes before rotating successive issues. The app must block a repeat if insufficient approved palettes exist."
+  "approved_theme_ids": [
+    "purple"
+  ],
+  "note": "Default approvals. Administrators approve or disable palettes in Settings; their choice is stored in the local user settings, not here. A palette used by an issue is never reused until every other approved palette has been used, and a new cycle never starts with the previous issue's palette.",
+  "palette_order": [
+    "purple",
+    "teal",
+    "terracotta",
+    "blue",
+    "olive"
+  ],
+  "historical_issues": [
+    {
+      "issue_id": "2026-Q4",
+      "year": 2026,
+      "quarter": 4,
+      "volume": 63,
+      "theme_id": "purple",
+      "cycle": 1,
+      "note": "Oct-Dec 2026 issue produced before the desktop application."
+    }
+  ]
 }

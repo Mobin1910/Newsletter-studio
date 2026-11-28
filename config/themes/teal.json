@@ -1,0 +1,14 @@
+{
+  "id": "teal",
+  "name": "Koinonia Teal",
+  "approval_status": "candidate",
+  "description": "Print-friendly candidate palette. Replaces only the accent colours; text stays black on white.",
+  "tokens": {
+    "primary": "#1E6B6B",
+    "light": "#C4E5E1",
+    "accent": "#1E6B6B",
+    "text": "#000000",
+    "border": "#000000",
+    "page_background": "#FFFFFF"
+  }
+}
