@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "description": "Canonical section inventory and publication order.",
+  "sections": [
+    {"id": "vicar_message", "title": "Vicar's Message", "source": "issue", "data_key": "vicar_message", "order": 10},
+    {"id": "secretary_desk", "title": "Secretary's Desk", "source": "issue", "data_key": "secretary_desk", "order": 20},
+    {"id": "newborn_babies", "title": "Newborn Babies", "source": "issue", "data_key": "newborn_babies", "order": 30},
+    {"id": "new_members", "title": "New Members", "source": "issue", "data_key": "new_members", "order": 40},
+    {"id": "major_upcoming_events", "title": "Major Upcoming Events", "source": "issue", "data_key": "major_upcoming_events", "order": 50},
+    {"id": "lectionary", "title": "Lectionary", "source": "issue", "data_key": "lectionary", "order": 60},
+    {"id": "area_wise_prayer_meetings", "title": "Area Wise Prayer Meetings", "source": "issue", "data_key": "area_wise_prayer_meetings", "order": 70},
+    {"id": "birthdays", "title": "Birthdays", "source": "issue", "data_key": "birthdays", "order": 80},
+    {"id": "marriage_anniversaries", "title": "Marriage Anniversaries", "source": "issue", "data_key": "marriage_anniversaries", "order": 90},
+    {"id": "contact_details", "title": "Contact Details", "source": "parish", "data_key": "contacts", "order": 100},
+    {"id": "office_bearers", "title": "Office Bearers", "source": "parish", "data_key": "leadership", "order": 110},
+    {"id": "organisations", "title": "Organisations", "source": "parish", "data_key": "organisations", "order": 120},
+    {"id": "prayer_groups_directory", "title": "Prayer Groups", "source": "parish", "data_key": "prayer_groups", "order": 130},
+    {"id": "fellowships", "title": "Fellowships", "source": "parish", "data_key": "fellowships", "order": 140},
+    {"id": "giving_details", "title": "UPI and Bank Details", "source": "parish", "data_key": "payments", "order": 150},
+    {"id": "parish_directory_app", "title": "Parish Directory App", "source": "parish", "data_key": "directory_app", "order": 160}
+  ]
+}
