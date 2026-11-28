@@ -3,6 +3,7 @@
     python -m app                 start the desktop application
     <app> --print-worker job.json run the PDF print worker (used internally)
     <app> --data-dir PATH         use another data folder (portable use, testing)
+    <app> --self-test [FOLDER]    generate a synthetic newsletter offline and check it (CI / support)
 """
 from __future__ import annotations
 
@@ -15,6 +16,10 @@ def main(argv: list[str] | None = None) -> int:
     if "--print-worker" in argv:
         from .render.print_worker import run
         return run(argv[argv.index("--print-worker") + 1])
+    if "--self-test" in argv:
+        from .selftest import run as self_test
+        index = argv.index("--self-test")
+        return self_test(argv[index + 1] if len(argv) > index + 1 else None)
     if "--data-dir" in argv:
         os.environ["KOINONIA_DATA_DIR"] = argv[argv.index("--data-dir") + 1]
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-background-networking")

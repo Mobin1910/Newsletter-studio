@@ -25,3 +25,4 @@ issue-history.json
 dist/
 release/
 *.spec
+!packaging/*.spec
