@@ -25,13 +25,13 @@ def main(argv: list[str] | None = None) -> int:
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-background-networking")
     from PySide6.QtWidgets import QApplication
     from .services.studio import Studio
-    from .ui.common import APP_QSS
+    from .ui.icons import install_design_system
     from .ui.main_window import MainWindow
     from .version import APP_NAME
 
     app = QApplication(argv[:1])
     app.setApplicationName(APP_NAME)
-    app.setStyleSheet(APP_QSS)
+    install_design_system(app)
     studio = Studio()
     window = MainWindow(studio)
     window.show()

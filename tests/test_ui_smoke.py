@@ -92,19 +92,23 @@ class WorkspaceTest(unittest.TestCase):
 
     # ------------------------------------------------------------------ tests (run in name order)
     def test_01_empty_issue_shows_catalogue_sidebar_and_placeholders(self):
-        items = [self.ws.sidebar.topLevelItem(i).text(0) for i in range(self.ws.sidebar.topLevelItemCount())]
+        tops = [self.ws.sidebar.topLevelItem(i) for i in range(self.ws.sidebar.topLevelItemCount())]
+        items = [t.text(0) for t in tops if t.data(0, 256)]
+        self.assertEqual([t.text(0) for t in tops if not t.data(0, 256)], ["THIS ISSUE", "PARISH PROFILE"])
         catalog = [c["title"] for c in sorted(self.studio.catalog, key=lambda c: c["order"])]
         self.assertEqual(items, ["Cover"] + catalog)  # read from the real catalogue, publication order
         self.assertEqual(self.ws.statuses["cover"].label, "Needs information")
         self.assertEqual(self.ws.statuses["lectionary"].label, "Needs information")
         self.assertTrue(self.js("!!document.querySelector(\".ed-ph[data-section='lectionary']\")"))
         self.assertTrue(self.js("!!document.querySelector('.ed-cover-drop')"))
-        self.assertTrue(self.ws.notice.isVisible())
+        self.assertIn("provisional", self.ws.notice.text())
+        self.assertRegex(self.ws.progress_title.text().replace("<b>", "").replace("</b>", ""), r"^\d+ of \d+ sections ready$")
+        self.assertTrue(self.ws.next_btn.text().startswith("Next: "))
 
     def test_02_import_workbook_through_the_tray(self):
         self.rerender(lambda: self.ws.tray.import_workbook(str(SAMPLE)))
         self.assertTrue(self.ws.tray.isVisible())
-        self.assertIn("Sources (1)", self.ws.sources_btn.text())
+        self.assertEqual("Sources  1", self.ws.sources_btn.text())
         self.assertEqual(self.ws.statuses["lectionary"].label, "Ready")
         self.assertEqual(self.ws.statuses["secretary_desk"].label, "Partially complete")
         self.ws.sidebar_follow("lectionary")
@@ -237,7 +241,7 @@ class WorkspaceTest(unittest.TestCase):
         for key in ("secretary_desk/holy_matrimony", "secretary_desk/obituary"):
             self.rerender(lambda k=key: self.js(f"document.querySelector(\"[data-key='{k}']\").click()"))
         self.assertFalse(self.js("!!document.querySelector('.ed-ph')"))
-        self.assertFalse(self.ws.notice.isVisible())
+        self.assertNotIn("provisional", self.ws.notice.text())
         canvas_pages = self.ws.page_count
         result = {}
         self.ws.generate(on_result=lambda r: result.setdefault("r", r))
@@ -362,7 +366,7 @@ class FirstRunTest(unittest.TestCase):
             self.assertIn("Church name", dialog.status.text())
             dialog.close()
             self.assertIn("Parish Setup is not finished", window.start.notice.text())
-            rows = [window.start.table.item(r, 0).text() for r in range(window.start.table.rowCount())]
+            rows = window.start.rows
             self.assertIn("2026-Q4", rows)  # the historical issue is listed
             window.close()
 

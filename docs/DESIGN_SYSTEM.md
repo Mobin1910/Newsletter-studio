@@ -27,6 +27,33 @@ Source of truth in code: [`app/ui/theme.py`](../app/ui/theme.py)
 | shadows `sm` `md` `lg` | toolbars on the page / pages and popovers / dialogs | `0 4px 8px mauve.a4, 0 0 1px mauve.a4` (md) |
 | text styles | `sm` 14/20 body, `xs` 12/18 captions, `lg` 18/28 titles, `label` 14 medium | |
 
+## Typography and icons
+
+* **Geist** (Vercel, SIL OFL 1.1) is the interface typeface: Regular, Medium, SemiBold, Bold, plus
+  **Geist Mono** for metadata (volume, zoom). Bundled in `assets/fonts/ui/` and used by both the Qt chrome
+  and the canvas controls. Never used in the newsletter.
+* **Phosphor Icons** (regular weight, MIT) in `assets/ui/icons/`, recoloured per use by
+  `app/ui/icons.py` and rendered at 1× and 2×.
+
+## UX patterns
+
+* **Product home, not a table.** The start page leads with the issue in progress: its cover, how many
+  parts are ready, what comes next, and one primary action ("Continue editing"). Earlier issues are
+  quiet rows with a status chip and palette swatch. First run shows the three setup steps instead.
+* **One primary action per screen.** "Continue editing" on the start page, "Generate PDF" in the
+  workspace; everything else is outline, plain or icon-only with a tooltip.
+* **Always show what is left.** The workspace's progress card counts the sections that are ready,
+  says when the page layout is still provisional, and its *Next* link jumps to the first section that
+  needs attention.
+* **Status by shape and colour.** A check for ready, a dashed circle for missing, a warning for
+  partial or due for review, and a minus for left out. The meaning never depends on colour alone.
+* **Group by where information lives.** The section list keeps publication order but is headed
+  *This issue* and *Parish profile*, matching the information lifecycles.
+* **Motion.** Short, eased entrances (ease-out-quint, 200–320 ms) for floating tools and toasts, with
+  a press state on buttons. All of it is switched off under `prefers-reduced-motion`.
+* **Avoided on purpose.** No coloured side-stripes, gradient text, glassmorphism, eyebrow labels on every
+  section, or card grids.
+
 ## Components
 
 | Park UI recipe | Where |
@@ -47,6 +74,8 @@ Dark mode is not enabled (Park UI provides dark values; the app uses the light t
 
 ## Licence
 
+Geist and Geist Mono: © 2023 Vercel, SIL Open Font License 1.1 (`assets/fonts/ui/OFL-Geist.txt`).
+Phosphor Icons: © Phosphor Icons, MIT (`assets/ui/icons/LICENSE-Phosphor.txt`).
 Park UI is © 2025 Christian Schröter (cschroeter), MIT licence. The colour values above are
 Park UI's (from the Radix Colors scales, MIT). Only token values and visual specifications
 were taken; no Park UI source code is included in the application.

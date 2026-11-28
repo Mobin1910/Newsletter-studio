@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QKeySequence, QPainter, QPixmap
+from PySide6.QtGui import QAction, QBrush, QColor, QFont, QIcon, QKeySequence, QPainter, QPixmap
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout,
                                QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QProgressBar,
                                QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QToolButton, QTreeWidget,
@@ -21,9 +21,10 @@ from ..editor.document import EditorDocument
 from ..editor.model import REVIEW_CATEGORY, SLOTS, EditError, EditorSession
 from ..services.studio import WorkflowError
 from .canvas import DocumentCanvas
+from .icons import icon, icon_size
 from .common import run_in_background, show_error
 
-from .theme import STATUS_COLOUR, T
+from .theme import T
 
 ACCENT = T["accent.solid"]
 
@@ -38,6 +39,31 @@ def status_dot(colour: str, size: int = 10) -> QIcon:
     p.drawEllipse(size // 2, size // 2, size, size)
     p.end()
     return QIcon(pix)
+
+
+STATUS_ICON = {"ready": "check-circle", "missing": "circle-dashed", "partial": "warning-circle",
+               "review": "warning-circle", "excluded": "minus-circle"}
+STATUS_ICON_COLOUR = {"ready": T["success.dot"], "missing": T["error"], "partial": T["warning.dot"],
+                      "review": T["warning.dot"], "excluded": T["excluded.dot"]}
+
+
+def status_icon(key: str) -> QIcon:
+    return icon(STATUS_ICON[key], STATUS_ICON_COLOUR[key], 16)
+
+
+def icon_button(name: str, tip: str, slot=None, checkable: bool = False, text: str = "") -> QToolButton:
+    b = QToolButton()
+    b.setObjectName("iconbutton")
+    b.setIcon(icon(name, T["fg.muted"]))
+    b.setIconSize(icon_size(18))
+    b.setToolTip(tip)
+    b.setCheckable(checkable)
+    if text:
+        b.setText(text)
+        b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    if slot:
+        b.clicked.connect(lambda *_: slot())
+    return b
 
 
 def vline() -> QFrame:
@@ -336,89 +362,136 @@ class Workspace(QWidget):
         bar = QFrame()
         bar.setObjectName("toolbar")
         row = QHBoxLayout(bar)
-        row.setContentsMargins(8, 6, 10, 6)
-        row.setSpacing(2)
-        self.home_btn = tool("☰", "Issues and start page", lambda: self.home_requested.emit())
-        self.home_btn.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        row.setContentsMargins(14, 8, 14, 8)
+        row.setSpacing(4)
+        self.home_btn = QToolButton()
+        self.home_btn.setObjectName("brandmark")
+        self.home_btn.setText("K")
+        self.home_btn.setToolTip("All issues")
+        self.home_btn.clicked.connect(lambda *_: self.home_requested.emit())
         row.addWidget(self.home_btn)
-        self.identity = QLabel()
-        self.identity.setObjectName("identity")
-        row.addWidget(self.identity)
-        row.addWidget(vline())
-        self.issue_btn = tool("", "Issue: quarter, year and volume")
+        row.addSpacing(6)
+        crumb = QToolButton()
+        crumb.setObjectName("crumb")
+        crumb.setText("Issues")
+        crumb.setToolTip("All issues")
+        crumb.clicked.connect(lambda *_: self.home_requested.emit())
+        row.addWidget(crumb)
+        slash = QLabel("/")
+        slash.setObjectName("crumbsep")
+        row.addWidget(slash)
+        self.issue_btn = QToolButton()
+        self.issue_btn.setObjectName("crumbcurrent")
+        self.issue_btn.setToolTip("Issue: quarter, year and volume")
         self.issue_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self.issue_btn)
-        menu.addAction("Change volume number…", self.change_volume)
-        menu.addAction("Other issues…", lambda: self.home_requested.emit())
+        menu.addAction(icon("calendar-blank"), "Change volume number…", self.change_volume)
+        menu.addAction(icon("list"), "All issues", lambda: self.home_requested.emit())
         self.issue_btn.setMenu(menu)
         row.addWidget(self.issue_btn)
+        self.identity = QLabel()
+        self.identity.setObjectName("chip")
+        row.addWidget(self.identity, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addSpacing(10)
         self.saved = QLabel("")
         self.saved.setObjectName("saved")
         row.addWidget(self.saved)
-        row.addWidget(vline())
-        self.undo_btn = tool("↶ Undo", "Undo (Ctrl+Z)", self.undo)
-        self.redo_btn = tool("↷ Redo", "Redo (Ctrl+Shift+Z)", self.redo)
+        row.addStretch()
+        self.undo_btn = icon_button("arrow-counter-clockwise", "Undo (Ctrl+Z)", self.undo)
+        self.redo_btn = icon_button("arrow-clockwise", "Redo (Ctrl+Shift+Z)", self.redo)
         row.addWidget(self.undo_btn)
         row.addWidget(self.redo_btn)
         row.addWidget(vline())
-        self.sources_btn = tool("Sources", "Workbook and supporting documents", lambda: self.toggle_tray(), True)
+        self.sources_btn = icon_button("files", "Sources: workbook and supporting documents",
+                                       lambda: self.toggle_tray(), checkable=True, text="Sources")
         row.addWidget(self.sources_btn)
-        self.palette_btn = tool("Palette", "Colour palette for this issue")
+        self.palette_btn = QToolButton()
+        self.palette_btn.setObjectName("chipbutton")
+        self.palette_btn.setToolTip("Colour palette for this issue")
         self.palette_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.palette_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.palette_menu = QMenu(self.palette_btn)
         self.palette_menu.aboutToShow.connect(self._fill_palettes)
         self.palette_btn.setMenu(self.palette_menu)
         row.addWidget(self.palette_btn)
+        row.addWidget(vline())
+        zoom_out = icon_button("magnifying-glass-minus", "Zoom out", lambda: self._step_zoom(-1))
         self.zoom = QComboBox()
+        self.zoom.setObjectName("zoom")
         self.zoom.addItems(["Fit width", "50%", "75%", "100%", "125%", "150%"])
         self.zoom.setCurrentIndex(3)
         self.zoom.setToolTip("Zoom")
-        self.zoom.setFixedWidth(104)
+        self.zoom.setFixedWidth(94)
         self.zoom.currentIndexChanged.connect(lambda *_: self.apply_zoom())
+        zoom_in = icon_button("magnifying-glass-plus", "Zoom in", lambda: self._step_zoom(1))
+        row.addWidget(zoom_out)
         row.addWidget(self.zoom)
-        row.addStretch()
+        row.addWidget(zoom_in)
+        row.addWidget(vline())
+        self.profile_btn = icon_button("church", "Parish profile: church details, directory, payment and app",
+                                       lambda: self.open_profile(""))
+        self.settings_btn = icon_button("gear-six", "Settings: palettes, formatting, backup and storage",
+                                        lambda: self.open_settings.emit(""))
+        row.addWidget(self.profile_btn)
+        row.addWidget(self.settings_btn)
+        row.addSpacing(8)
         self.generate_btn = QPushButton("Generate PDF")
         self.generate_btn.setObjectName("generate")
+        self.generate_btn.setIcon(icon("file-pdf", "#ffffff"))
+        self.generate_btn.setIconSize(icon_size(18))
         self.generate_btn.clicked.connect(self.generate)
         row.addWidget(self.generate_btn)
-        row.addWidget(vline())
-        self.profile_btn = tool("Parish profile", "Church details, directory, payment and app details",
-                                lambda: self.open_profile(""))
-        row.addWidget(self.profile_btn)
-        self.settings_btn = tool("Settings", "Palettes, formatting rules, backup and storage",
-                                 lambda: self.open_settings.emit(""))
-        row.addWidget(self.settings_btn)
         outer.addWidget(bar)
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        side = QFrame()
+        side.setObjectName("sidepanel")
+        side.setMinimumWidth(240)
+        sl = QVBoxLayout(side)
+        sl.setContentsMargins(12, 14, 12, 8)
+        sl.setSpacing(10)
+        card = QFrame()
+        card.setObjectName("progresscard")
+        cl2 = QVBoxLayout(card)
+        cl2.setContentsMargins(14, 12, 14, 12)
+        cl2.setSpacing(6)
+        self.progress_title = QLabel("")
+        self.progress_title.setObjectName("progresstitle")
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setObjectName("issueprogress")
+        self.notice = QLabel("")
+        self.notice.setObjectName("progressnote")
+        self.notice.setWordWrap(True)
+        self.next_btn = QPushButton("")
+        self.next_btn.setObjectName("nextstep")
+        self.next_btn.setIcon(icon("arrow-right", T["accent.fg"]))
+        self.next_btn.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.next_btn.clicked.connect(self._go_next)
+        cl2.addWidget(self.progress_title)
+        cl2.addWidget(self.progress_bar)
+        cl2.addWidget(self.notice)
+        cl2.addWidget(self.next_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        sl.addWidget(card)
         self.sidebar = QTreeWidget()
         self.sidebar.setObjectName("sections")
         self.sidebar.setColumnCount(1)
         self.sidebar.setHeaderHidden(True)
-        self.sidebar.setIndentation(14)
-        self.sidebar.setIconSize(QSize(10, 10))
-        self.sidebar.setMinimumWidth(190)
+        self.sidebar.setIndentation(16)
+        self.sidebar.setRootIsDecorated(False)
+        self.sidebar.setIconSize(QSize(16, 16))
         self.sidebar.itemClicked.connect(self._section_clicked)
         self.sidebar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.sidebar.customContextMenuRequested.connect(self._section_menu)
+        sl.addWidget(self.sidebar, 1)
         self.canvas = DocumentCanvas(self)
-        centre = QWidget()
-        cl = QVBoxLayout(centre)
-        cl.setContentsMargins(0, 0, 0, 0)
-        cl.setSpacing(0)
-        self.notice = QLabel("")
-        self.notice.setObjectName("notice")
-        self.notice.setWordWrap(True)
-        self.notice.hide()
-        cl.addWidget(self.notice)
-        cl.addWidget(self.canvas, 1)
         self.tray = SourceTray(self)
         self.tray.hide()
-        self.splitter.addWidget(self.sidebar)
-        self.splitter.addWidget(centre)
+        self.splitter.addWidget(side)
+        self.splitter.addWidget(self.canvas)
         self.splitter.addWidget(self.tray)
         self.splitter.setStretchFactor(1, 1)
-        self.splitter.setSizes([240, 900, 300])
+        self.splitter.setSizes([270, 900, 320])
         self.splitter.setCollapsible(1, False)
         outer.addWidget(self.splitter, 1)
 
@@ -486,11 +559,13 @@ class Workspace(QWidget):
     def refresh_all(self) -> None:
         profile = self.studio.profile()
         ident = profile.get("identity", {})
-        self.identity.setText(ident.get("short_name") or ident.get("church_name") or "Newsletter Studio")
-        self.identity.setToolTip(ident.get("publication_title") or "Stephanian Koinonia")
+        self.home_btn.setToolTip(f"{ident.get('publication_title') or 'Stephanian Koinonia'} · all issues")
         record = self.studio.issue(self.issue_id)
         meta = self.studio.meta(record)
-        self.issue_btn.setText(f"{meta.cover_period} · {meta.cover_volume} ▾")
+        months = meta.months
+        self.issue_btn.setText(f"{months[0]} – {months[-1]} {meta.year}  ▾")
+        self.identity.setText(meta.cover_volume)
+        self.identity.setToolTip(ident.get("church_name") or "")
         self.refresh_canvas()
 
     def refresh_canvas(self) -> None:
@@ -506,13 +581,10 @@ class Workspace(QWidget):
             self.set_message(str(exc), error=True)
             return
         self.canvas.push(payload)
-        pending = payload["provisional"]
-        self.notice.setText("Page layout is provisional until these are completed or left out: "
-                            + ", ".join(pending) + "." if pending else "")
-        self.notice.setVisible(bool(pending))
-        self.palette_btn.setText(payload["palette"].replace("Koinonia ", "") + " ▾")
+        self.provisional = payload["provisional"]
+        name = payload["palette"].replace("Koinonia ", "")
+        self.palette_btn.setText(name.replace(" (suggested)", "") + ("  ·  suggested" if "suggested" in name else ""))
         self.palette_btn.setIcon(status_dot(payload["tokens"]["primary"], 12))
-        self.palette_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.palette_btn.setToolTip(f"Colour palette for this issue: {payload['palette']}")
         self.refresh_sidebar(state)
         if self.tray.isVisible():
@@ -524,39 +596,89 @@ class Workspace(QWidget):
     def refresh_sidebar(self, state=None) -> None:
         statuses = self.document.statuses(state)
         current = self.sidebar.currentItem().data(0, Qt.ItemDataRole.UserRole) if self.sidebar.currentItem() else ""
-        expanded = {self.sidebar.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole)
-                    for i in range(self.sidebar.topLevelItemCount()) if self.sidebar.topLevelItem(i).isExpanded()}
+        source = {c["id"]: c["source"] for c in self.studio.catalog}
         self.sidebar.blockSignals(True)
         self.sidebar.clear()
         self.statuses = {}
+        group = None
         for s in statuses:
+            g = "parish" if source.get(s.section_id) == "parish" else "issue"
+            if g != group:
+                group = g
+                header = QTreeWidgetItem(["THIS ISSUE" if g == "issue" else "PARISH PROFILE"])
+                header.setFlags(Qt.ItemFlag.NoItemFlags)
+                header.setData(0, Qt.ItemDataRole.UserRole + 1, "header")
+                font = header.font(0)
+                font.setPixelSize(11)
+                font.setWeight(QFont.Weight.DemiBold)
+                font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.6)
+                header.setFont(0, font)
+                header.setForeground(0, QBrush(QColor(T["fg.subtle"])))
+                header.setSizeHint(0, QSize(10, 34 if self.sidebar.topLevelItemCount() else 26))
+                self.sidebar.addTopLevelItem(header)
             item = QTreeWidgetItem([s.title])
             item.setData(0, Qt.ItemDataRole.UserRole, s.section_id)
-            item.setIcon(0, status_dot(STATUS_COLOUR[s.key]))
-            item.setToolTip(0, f"{s.title}: {s.label}" + (f"\n{s.reason}" if s.reason else "")
-                            + f"\n{ {'quarterly': 'This issue', 'annual': 'Parish profile, reviewed yearly', 'permanent': 'Parish profile'}[s.lifecycle] }")
+            item.setIcon(0, status_icon(s.key))
+            lifecycle = {"quarterly": "This issue", "annual": "Parish profile · reviewed yearly",
+                         "permanent": "Parish profile"}[s.lifecycle]
+            item.setToolTip(0, f"{s.label}" + (f" — {s.reason}" if s.reason else "") + f"\n{lifecycle}")
             if s.key == "excluded":
                 item.setForeground(0, QBrush(QColor(T["fg.subtle"])))
             self.statuses[s.section_id] = s
             for sub_id, title, label, key in s.subsections:
                 child = QTreeWidgetItem([title])
                 child.setData(0, Qt.ItemDataRole.UserRole, f"{s.section_id}/{sub_id}")
-                child.setIcon(0, status_dot(STATUS_COLOUR[key], 8))
-                child.setToolTip(0, f"{title}: {label}")
+                child.setIcon(0, status_icon(key))
+                child.setToolTip(0, label)
                 if key == "excluded":
                     child.setForeground(0, QBrush(QColor(T["fg.subtle"])))
                 item.addChild(child)
             self.sidebar.addTopLevelItem(item)
-            item.setExpanded(s.section_id in expanded or (bool(s.subsections) and not expanded))
+            item.setExpanded(True)
         self.sidebar.blockSignals(False)
         if current:
             self.sidebar_follow(current)
-        need = [s for s in statuses if s.key in ("missing", "partial", "review")]
-        self.generate_btn.setToolTip("Generate the newsletter PDF" if not need else
-                                     "Still to do: " + ", ".join(s.title for s in need))
+        self._refresh_progress(statuses)
+
+    def _refresh_progress(self, statuses) -> None:
+        counted = [s for s in statuses if s.key != "excluded"]
+        ready = [s for s in counted if s.key == "ready"]
+        self.todo = [s for s in statuses if s.key in ("missing", "partial", "review")]
+        self.progress_bar.setRange(0, max(1, len(counted)))
+        self.progress_bar.setValue(len(ready))
+        if self.todo:
+            self.progress_title.setText(f"<b>{len(ready)}</b> of {len(counted)} sections ready")
+            nxt = self.todo[0]
+            self.next_btn.setText(f"Next: {nxt.title}")
+            self.next_btn.setToolTip(nxt.reason or nxt.label)
+            self.next_btn.show()
+        else:
+            self.progress_title.setText("<b>Ready to generate</b>")
+            self.next_btn.hide()
+        pending = getattr(self, "provisional", [])
+        self.notice.setText("Page breaks are provisional until the sections marked ○ are completed or left out."
+                            if pending else ("Every section is complete or left out." if not self.todo else
+                                             "Some sections need review before generating."))
+        self.notice.setVisible(True)
+        self.notice.setProperty("tone", "warn" if pending else "muted")
+        self.notice.style().unpolish(self.notice)
+        self.notice.style().polish(self.notice)
+        self.generate_btn.setToolTip("Generate the newsletter PDF (Ctrl+P)" if not self.todo else
+                                     "Still to do: " + ", ".join(s.title for s in self.todo))
+
+    def _go_next(self) -> None:
+        if getattr(self, "todo", None):
+            target = self.todo[0].section_id
+            self.canvas.scroll_to(target)
+            self.sidebar_follow(target)
+            self._section_clicked(self._find_item(target))
+
+    def _step_zoom(self, step: int) -> None:
+        index = min(max(1, self.zoom.currentIndex() + step), self.zoom.count() - 1)
+        self.zoom.setCurrentIndex(index)
 
     def update_sources_button(self, count: int) -> None:
-        self.sources_btn.setText(f"Sources ({count})" if count else "Sources")
+        self.sources_btn.setText(f"Sources  {count}" if count else "Sources")
         self.sources_btn.setChecked(self.tray.isVisible())
 
     def _update_undo(self) -> None:
@@ -573,7 +695,7 @@ class Workspace(QWidget):
 
     # ------------------------------------------------------------------ called by the canvas bridge
     def after_change(self, change, message: str = "") -> None:
-        self.saved.setText("Saved " + dt.datetime.now().strftime("%H:%M"))
+        self.saved.setText("✓  Saved " + dt.datetime.now().strftime("%H:%M"))
         warnings = list(getattr(change, "warnings", []) or [])
         if warnings:
             self.set_message("⚠ " + " ".join(warnings), error=True)
@@ -586,6 +708,7 @@ class Workspace(QWidget):
     def canvas_rendered(self, pages: int) -> None:
         self.page_count = pages
         self.pages_label.setText(f"{pages} pages")
+        self.pages_label.setToolTip("Including the cover; matches the generated PDF")
 
     def sidebar_follow(self, section_id: str) -> None:
         it = self._find_item(section_id) or self._find_item(section_id.split("/")[0])
@@ -725,7 +848,9 @@ class Workspace(QWidget):
         return None
 
     def _section_clicked(self, item, _column=0) -> None:
-        sid = item.data(0, Qt.ItemDataRole.UserRole)
+        sid = item.data(0, Qt.ItemDataRole.UserRole) if item else None
+        if not sid:
+            return
         self.canvas.scroll_to(sid)
         self.tray.set_focus_section(sid.split("/")[0])
         s = self.statuses.get(sid.split("/")[0])
@@ -735,7 +860,7 @@ class Workspace(QWidget):
 
     def _section_menu(self, pos) -> None:
         item = self.sidebar.itemAt(pos)
-        if not item:
+        if not item or not item.data(0, Qt.ItemDataRole.UserRole):
             return
         sid = item.data(0, Qt.ItemDataRole.UserRole)
         top = sid.split("/")[0]

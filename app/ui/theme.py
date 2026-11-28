@@ -60,7 +60,7 @@ def qss() -> str:
     t, r, f = T, RADII, FONT_PX
     down, up = _icon("chevron-down"), _icon("chevron-up")
     return f"""
-* {{ font-size: {f['sm']}px; color: {t['fg.default']}; }}
+* {{ font-family: "Geist", "Segoe UI", system-ui, sans-serif; font-size: {f['sm']}px; color: {t['fg.default']}; }}
 QMainWindow, QDialog, QWidget#start, QWidget#workspace {{ background: {t['canvas']}; }}
 QToolTip {{ background: {t['tooltip']}; color: #ffffff; border: none; border-radius: {r['l2']}px;
             padding: 6px 8px; font-size: {f['xs']}px; font-weight: 600; }}
@@ -166,12 +166,60 @@ QListWidget::item:selected {{ background: {t['accent.subtle']}; color: {t['accen
 QListWidget#steps {{ background: {t['surface.hover']}; border: none; border-right: 1px solid {t['border']}; border-radius: 0; padding: 6px; }}
 
 /* Tree view (section list): muted medium items, accent text when selected */
-QTreeWidget#sections {{ background: {t['canvas']}; border: none; border-right: 1px solid {t['border']}; border-radius: 0;
-                        padding: 8px 6px; }}
-QTreeWidget#sections::item {{ padding: 6px 4px; border-radius: {r['l2']}px; color: {t['fg.muted']}; font-weight: 500; }}
+QTreeWidget#sections {{ background: transparent; border: none; border-radius: 0; padding: 0; }}
+QTreeWidget#sections::item {{ padding: 6px 6px; border-radius: 6px; color: {t['fg.default']}; }}
 QTreeWidget#sections::item:hover {{ background: {MAUVE_A[3]}; color: {t['fg.default']}; }}
 QTreeWidget#sections::item:selected {{ background: {t['accent.subtle']}; color: {t['accent.text']}; font-weight: 600; }}
 QTreeWidget#sections::branch {{ background: transparent; }}
+
+/* Workspace chrome */
+QToolButton#brandmark {{ background: {t['accent.solid']}; color: #ffffff; border-radius: 8px; font-size: 15px;
+                         font-weight: 700; min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px; padding: 0; }}
+QToolButton#brandmark:hover {{ background: {t['accent.solid.hover']}; }}
+QToolButton#crumb {{ color: {t['fg.muted']}; font-weight: 500; padding: 6px 6px; }}
+QToolButton#crumb:hover {{ color: {t['fg.default']}; background: {MAUVE_A[3]}; }}
+QLabel#crumbsep {{ color: {MAUVE[8]}; padding: 0 2px; }}
+QToolButton#crumbcurrent {{ font-size: {f['md']}px; font-weight: 600; padding: 6px 8px; }}
+QLabel#chip {{ background: {MAUVE_A[3]}; color: {t['fg.muted']}; border-radius: {r['l2']}px; padding: 3px 8px;
+               font-family: "Geist Mono"; font-size: {f['xs']}px; font-weight: 500; }}
+QLabel#saved {{ color: {t['success']}; font-size: {f['xs']}px; font-weight: 500; }}
+QToolButton#iconbutton {{ padding: 7px; border-radius: 8px; color: {t['fg.muted']}; font-weight: 500; }}
+QToolButton#iconbutton:hover {{ background: {MAUVE_A[3]}; color: {t['fg.default']}; }}
+QToolButton#iconbutton:checked {{ background: {t['accent.subtle']}; color: {t['accent.fg']}; }}
+QToolButton#chipbutton {{ border: 1px solid {t['border.outline']}; border-radius: 8px; padding: 6px 10px; font-weight: 500;
+                          background: {t['surface']}; }}
+QToolButton#chipbutton:hover {{ border-color: {t['border.hover']}; background: {t['surface.hover']}; }}
+QComboBox#zoom {{ border-color: transparent; background: transparent; font-family: "Geist Mono"; font-size: {f['xs']}px; }}
+QComboBox#zoom:hover {{ background: {MAUVE_A[3]}; }}
+QPushButton#generate {{ border-radius: 8px; padding: 0 16px 0 12px; min-height: 36px; }}
+
+QFrame#sidepanel {{ background: {t['canvas']}; border-right: 1px solid {t['border']}; }}
+QFrame#progresscard {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: 10px; }}
+QLabel#progresstitle {{ font-size: {f['md']}px; color: {t['fg.default']}; }}
+QProgressBar#issueprogress {{ max-height: 6px; min-height: 6px; border-radius: 3px; background: {MAUVE[4]}; }}
+QProgressBar#issueprogress::chunk {{ background: {GREEN[9]}; border-radius: 3px; }}
+QLabel#progressnote {{ color: {t['fg.muted']}; font-size: {f['xs']}px; }}
+QLabel#progressnote[tone="warn"] {{ color: {t['warning']}; }}
+QPushButton#nextstep {{ background: transparent; border: none; color: {t['accent.fg']}; padding: 2px 0; min-height: 24px;
+                        font-weight: 600; text-align: left; }}
+QPushButton#nextstep:hover {{ color: {t['accent.solid.hover']}; text-decoration: underline; }}
+
+/* Start page */
+QLabel#display {{ font-size: 30px; font-weight: 600; color: {t['fg.default']}; }}
+QLabel#lead {{ font-size: {f['md']}px; color: {t['fg.muted']}; }}
+QFrame#hero {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: 14px; }}
+QLabel#herotitle {{ font-size: 26px; font-weight: 600; }}
+QLabel#kicker {{ color: {t['accent.fg']}; font-size: {f['xs']}px; font-weight: 600; }}
+QLabel#meta {{ color: {t['fg.muted']}; }}
+QFrame#issuerow {{ background: transparent; border-bottom: 1px solid {t['border']}; }}
+QFrame#issuerow:hover {{ background: {t['surface']}; }}
+QLabel#rowtitle {{ font-weight: 600; font-size: {f['md']}px; }}
+QLabel#statuschip[tone="draft"] {{ background: {t['accent.subtle']}; color: {t['accent.fg']}; border-radius: {r['l2']}px; padding: 2px 8px; font-size: {f['xs']}px; font-weight: 500; }}
+QLabel#statuschip[tone="exported"] {{ background: {t['success.bg']}; color: {t['success']}; border-radius: {r['l2']}px; padding: 2px 8px; font-size: {f['xs']}px; font-weight: 500; }}
+QLabel#statuschip[tone="historical"] {{ background: {MAUVE_A[3]}; color: {t['fg.muted']}; border-radius: {r['l2']}px; padding: 2px 8px; font-size: {f['xs']}px; font-weight: 500; }}
+QPushButton#ghost {{ background: transparent; border: none; color: {t['fg.muted']}; font-weight: 500; padding: 0 10px; }}
+QPushButton#ghost:hover {{ color: {t['fg.default']}; background: {MAUVE_A[3]}; }}
+QPushButton#rowaction {{ min-height: 30px; padding: 0 12px; border-radius: 6px; }}
 
 /* Workspace frames */
 QFrame#toolbar {{ background: {t['surface']}; border-bottom: 1px solid {t['border']}; }}

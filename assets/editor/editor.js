@@ -31,6 +31,8 @@
     var t = $("#ed-toast") || document.body.appendChild(el("div", "ed-only", ""));
     t.id = "ed-toast";
     t.className = "ed-only" + (kind === "ok" ? " ok" : "");
+    void t.offsetWidth;
+    t.classList.add("show");
     t.textContent = text;
     t.style.display = "block";
     clearTimeout(t._timer);

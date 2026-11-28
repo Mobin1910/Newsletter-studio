@@ -1,6 +1,12 @@
 /* Workspace canvas: sheets and editor-only controls. Never part of the print stylesheet.
  * Editor controls follow the application's Park UI-based design system; the tokens
  * (--ed-*) are injected from app/ui/theme.py so the canvas and the native chrome match. */
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-Medium.ttf'); font-weight: 500; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-SemiBold.ttf'); font-weight: 600; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-Bold.ttf'); font-weight: 700; }
+:root { --ed-ease: cubic-bezier(0.22, 1, 0.36, 1); --z-tray: 5; --z-rowtools: 40; --z-slotbar: 45; --z-fmt: 50;
+        --z-pop: 60; --z-toast: 80; }
 html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 #zoomwrap { margin: 0 auto; }
 #pages { width: calc(595.32pt + 48px); padding: 28px 0 64px; display: flex; flex-direction: column;
@@ -25,7 +31,7 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 
 /* Editor UI type (Park UI text style sm / xs; never the newsletter's typefaces) */
 .ed-only, .ed-only button, .ed-only input, .ed-only textarea, #ed-fmt, #ed-rowtools, #ed-slotbar, #ed-pop, #ed-toast {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; line-height: 20px;
+  font-family: 'EdUI', system-ui, sans-serif; font-size: 13px; line-height: 20px;
   letter-spacing: 0; font-weight: 400; font-style: normal; text-align: left; color: var(--ed-fg); }
 
 /* Button (Park UI recipe): outline by default, solid for the primary action; size 2xs/xs */
@@ -50,7 +56,7 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 #pages img.ed-has-warning { outline: 2px dashed var(--ed-warning); outline-offset: 2px; }
 
 /* Section tray: zero height, sits in the top margin, visible on hover */
-.ed-tray { position: absolute; right: 0; top: -36px; display: flex; gap: 6px; align-items: center; z-index: 5;
+.ed-tray { position: absolute; right: 0; top: -36px; display: flex; gap: 6px; align-items: center; z-index: var(--z-tray);
            opacity: 0; transition: opacity .12s; white-space: nowrap; }
 .sec:hover > .ed-tray, .ed-tray:hover, .ed-force > .ed-tray { opacity: 1; }
 /* lifecycle as a Park UI badge (outline, size md) */
@@ -100,7 +106,7 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
                  border-radius: var(--ed-r3); }
 
 /* Format bar (Park UI toggle group in a surface popover) */
-#ed-fmt { position: absolute; z-index: 50; display: none; gap: 2px; align-items: center; background: var(--ed-surface);
+#ed-fmt { position: absolute; z-index: var(--z-fmt); display: none; gap: 2px; align-items: center; background: var(--ed-surface);
           border: 1px solid var(--ed-border); border-radius: var(--ed-r3); padding: 4px; box-shadow: var(--ed-shadow-md); }
 #ed-fmt button { border: none; background: none; height: 28px; min-width: 28px; padding: 0 8px; border-radius: var(--ed-r2);
                  cursor: pointer; color: var(--ed-fg); font-weight: 600; }
@@ -112,7 +118,7 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 #ed-fmt .sep { width: 1px; height: 20px; background: var(--ed-border); margin: 0 4px; }
 
 /* Row tools (vertical icon-button group) */
-#ed-rowtools { position: absolute; z-index: 40; display: none; flex-direction: column; gap: 2px; background: var(--ed-surface);
+#ed-rowtools { position: absolute; z-index: var(--z-rowtools); display: none; flex-direction: column; gap: 2px; background: var(--ed-surface);
                border: 1px solid var(--ed-border); border-radius: var(--ed-r3); padding: 4px; box-shadow: var(--ed-shadow-md); }
 #ed-rowtools button { border: none; background: none; width: 28px; height: 28px; border-radius: var(--ed-r2); cursor: pointer;
                       color: var(--ed-fg-muted); font-weight: 600; }
@@ -120,7 +126,7 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 #ed-rowtools button[data-row=delete]:hover { background: var(--ed-error-bg); color: var(--ed-error); }
 
 /* Image slot bar */
-#ed-slotbar { position: absolute; z-index: 45; display: none; gap: 4px; align-items: center; background: var(--ed-surface);
+#ed-slotbar { position: absolute; z-index: var(--z-slotbar); display: none; gap: 4px; align-items: center; background: var(--ed-surface);
               border: 1px solid var(--ed-border); border-radius: var(--ed-r3); padding: 4px 4px 4px 8px; box-shadow: var(--ed-shadow-md); }
 #ed-slotbar button { height: 26px; padding: 0 8px; border: 1px solid var(--ed-border-outline); background: var(--ed-surface);
                      border-radius: var(--ed-r2); cursor: pointer; font-weight: 600; }
@@ -129,7 +135,7 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 .ed-slot-label { color: var(--ed-fg-muted); font-weight: 500; margin-right: 4px; }
 
 /* Record editor (Park UI dialog content + field + input) */
-#ed-pop { position: fixed; z-index: 60; width: 380px; max-height: 80vh; overflow: auto; background: var(--ed-surface);
+#ed-pop { position: fixed; z-index: var(--z-pop); width: 380px; max-height: 80vh; overflow: auto; background: var(--ed-surface);
           border: 1px solid var(--ed-border); border-radius: var(--ed-r3); padding: 20px; box-sizing: border-box;
           box-shadow: var(--ed-shadow-lg); }
 .ed-pop-title { font-size: 18px; line-height: 28px; font-weight: 600; margin-bottom: 2px; }
@@ -137,7 +143,7 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 .ed-field { display: block; margin-bottom: 12px; }
 .ed-field span { display: block; color: var(--ed-fg); font-size: 14px; font-weight: 500; margin-bottom: 6px; }
 .ed-field input, .ed-field textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--ed-border-outline);
-    border-radius: var(--ed-r2); padding: 6px 10px; font-family: 'Mal', system-ui, -apple-system, "Segoe UI", sans-serif;
+    border-radius: var(--ed-r2); padding: 6px 10px; font-family: 'EdUI', 'Mal', system-ui, sans-serif;
     font-size: 14px; line-height: 20px; background: var(--ed-surface); color: var(--ed-fg); transition: border-color .12s, box-shadow .12s; }
 .ed-field input { height: 36px; }
 .ed-field input:hover, .ed-field textarea:hover { border-color: var(--ed-border-hover); }
@@ -148,10 +154,23 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 .ed-pop-actions .ed-btn { height: 36px; padding: 0 14px; }
 
 /* Toast (Park UI toast: surface, shadow lg) */
-#ed-toast { display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 80;
+#ed-toast { display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: var(--z-toast);
             background: var(--ed-surface); color: var(--ed-fg); padding: 12px 16px; border-radius: var(--ed-r3);
-            border: 1px solid var(--ed-border); border-left: 3px solid var(--ed-error); box-shadow: var(--ed-shadow-lg);
-            max-width: 70%; font-weight: 500; }
-#ed-toast.ok { border-left-color: var(--ed-success); }
+            border: 1px solid var(--ed-border); box-shadow: var(--ed-shadow-lg); max-width: 70%; font-weight: 500;
+            padding-left: 34px; }
+#ed-toast::before { content: ""; position: absolute; left: 14px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
+                    border-radius: 4px; background: var(--ed-error); }
+#ed-toast.ok::before { background: var(--ed-success); }
+#ed-toast.show { animation: edtoast .32s var(--ed-ease); }
+@keyframes edtoast { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+#ed-pop, #ed-fmt, #ed-rowtools, #ed-slotbar { animation: edpanel .22s var(--ed-ease); }
+@keyframes edpanel { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.ed-btn:active, #ed-fmt button:active, #ed-rowtools button:active, #ed-slotbar button:active { transform: translateY(1px); }
+.ed-tray, .ed-cover-tools { transition: opacity .2s var(--ed-ease); }
+@media (prefers-reduced-motion: reduce) {
+  #ed-pop, #ed-fmt, #ed-rowtools, #ed-slotbar, #ed-toast.show, .ed-flash { animation: none !important; }
+  .ed-btn, .ed-tray, .ed-cover-tools { transition: none !important; }
+}
 
 @media print { .ed-only, #ed-fmt, #ed-rowtools, #ed-slotbar, #ed-pop, #ed-toast { display: none !important; } }
