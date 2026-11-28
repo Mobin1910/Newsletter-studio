@@ -209,6 +209,9 @@ class Studio:
                 raise WorkflowError(f"{meta.issue_id} was already published as Vol. {existing['volume']}. "
                                     "Reopen it from Previous Issues to regenerate it.")
             existing.update(volume=volume, title=title or existing.get("title", ""))
+            for key, default in (("sources", []), ("decisions", {}), ("resolutions", {}), ("manual_content", {}),
+                                 ("corrections", []), ("cover", {}), ("exports", [])):
+                existing.setdefault(key, copy.deepcopy(default))  # e.g. a seeded historical issue
             self.store.save_issue(existing)
             return existing
         record = {"issue_id": meta.issue_id, "year": year, "quarter": quarter, "volume": volume, "title": title,

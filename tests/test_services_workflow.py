@@ -150,6 +150,15 @@ class WorkflowTests(unittest.TestCase):
         birthdays = next(a for a in self.studio.content_state("2027-Q1").assessments if a.section_id == "birthdays")
         self.assertEqual(birthdays.status, "available")
 
+    def test_historical_issue_can_be_reopened_with_its_volume_and_palette(self):
+        self.onboard()
+        record = self.studio.create_issue(2026, 4, 63)
+        self.assertEqual(record["sources"], [])
+        self.studio.add_workbook("2026-Q4", SAMPLE)
+        self.assertEqual(self.studio.choose_theme("2026-Q4").theme_id, "purple")  # recorded palette is reused
+        with self.assertRaises(WorkflowError):
+            self.studio.create_issue(2026, 4, 70)  # a published volume cannot be renumbered
+
     def test_workbook_for_another_quarter_is_flagged(self):
         self.onboard()
         self.studio.create_issue(2027, 2, 65)
