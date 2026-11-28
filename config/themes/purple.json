@@ -1,0 +1,13 @@
+{
+  "id": "purple",
+  "name": "Koinonia Purple",
+  "approval_status": "approved",
+  "tokens": {
+    "primary": "#7030A0",
+    "light": "#DCBFF9",
+    "accent": "#7030A0",
+    "text": "#000000",
+    "border": "#000000",
+    "page_background": "#FFFFFF"
+  }
+}
