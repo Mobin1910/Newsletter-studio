@@ -14,6 +14,7 @@
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function svg(name) { return (window.ED_ICONS || {})[name] || ""; }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -43,6 +44,7 @@
   function render(data) {
     var keepScroll = window.scrollY;
     payload = data;
+    selectSlot(null);
     $("#doc-css").textContent = data.css;
     closePopover();
     hideTools();
@@ -90,6 +92,14 @@
     applyZoom();
     applyWarnings();
     trackList = $$("#pages [data-section], #pages [data-anchor], #pages .cover-sheet");
+    var pageMap = {cover: 1};
+    $$("#pages .sheet").forEach(function (sheet, i) {
+      $$("[data-section], [data-anchor]", sheet).forEach(function (n) {
+        var id = n.getAttribute("data-anchor") || n.getAttribute("data-section");
+        if (!(id in pageMap)) pageMap[id] = i + 1;
+      });
+    });
+    if (bridge) bridge.pageMap(JSON.stringify(pageMap));
     window.scrollTo(0, keepScroll);
     onScroll();
     if (bridge) bridge.rendered(String(count + 1));
@@ -227,6 +237,7 @@
   function endEdit() {
     if (!editing) return;
     editing.node.removeAttribute("contenteditable");
+    if (window.getSelection) window.getSelection().removeAllRanges();
     editing.node.classList.remove("ed-editing");
     editing = null;
     clearInterval(draftTimer);
@@ -336,15 +347,17 @@
     if (!bar) {
       bar = el("div", "ed-only");
       bar.id = "ed-fmt";
-      var items = [["bold", "B", "Bold (Ctrl+B)"], ["italic", "I", "Italic (Ctrl+I)"],
-        ["underline", "U", "Underline (Ctrl+U)"], ["|"], ["left", "⟸", "Align left"], ["center", "≡", "Centre"],
-        ["right", "⟹", "Align right"], ["justify", "☰", "Justify (template default)"], ["|"],
-        ["list", "• List", "Bulleted list (one item per line)"], ["link", "Link", "Link"], ["|"],
-        ["help", "¶", "Enter: new paragraph · Shift+Enter: line break · Esc: cancel"]];
+      var items = [["bold", "text-b", "Bold  (Ctrl+B)"], ["italic", "text-italic", "Italic  (Ctrl+I)"],
+        ["underline", "text-underline", "Underline  (Ctrl+U)"], ["|"],
+        ["left", "text-align-left", "Align left"], ["center", "text-align-center", "Centre"],
+        ["right", "text-align-right", "Align right"], ["justify", "text-align-justify", "Justify — the template's default"],
+        ["|"], ["list", "list-bullets", "Bulleted list (one item per line)"], ["link", "link-simple", "Link"], ["|"],
+        ["help", "paragraph", "Enter: new paragraph  ·  Shift+Enter: line break  ·  Esc: cancel"]];
       items.forEach(function (it) {
         if (it[0] === "|") { bar.appendChild(el("span", "sep")); return; }
-        var b = el("button", "ed-fmt-" + it[0], it[1]);
-        b.type = "button"; b.title = it[2]; b.setAttribute("data-fmt", it[0]);
+        var b = el("button", "ed-fmt-" + it[0]);
+        b.innerHTML = svg(it[1]);
+        b.type = "button"; b.title = it[2]; b.setAttribute("data-fmt", it[0]); b.setAttribute("aria-label", it[2]);
         bar.appendChild(b);
       });
       bar.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
@@ -358,10 +371,27 @@
     var align = /^vicar_message\/(paragraphs\/\d+|closing)$/.test(editing.path);
     $$("[data-fmt=left],[data-fmt=center],[data-fmt=right],[data-fmt=justify],[data-fmt=list]", bar)
       .forEach(function (b) { b.disabled = !align; });
-    var r = node.getBoundingClientRect();
     bar.style.display = "flex";
-    bar.style.left = (window.scrollX + Math.max(8, r.left)) + "px";
-    bar.style.top = (window.scrollY + r.top - 38) + "px";
+    placeFormatBar();
+  }
+
+  /* Above the selected text (or the caret), centred, kept inside the window; below it when there is no room. */
+  function placeFormatBar() {
+    var bar = $("#ed-fmt");
+    if (!bar || !editing || bar.style.display === "none") return;
+    var sel = window.getSelection(), r = null;
+    if (sel.rangeCount && editing.node.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      var rects = sel.getRangeAt(0).getClientRects();
+      r = rects.length ? rects[0] : sel.getRangeAt(0).getBoundingClientRect();
+      if (r && !r.width && !r.height) r = null;
+    }
+    r = r || editing.node.getBoundingClientRect();
+    var w = bar.offsetWidth, h = bar.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + (r.width || 0) / 2 - w / 2), window.innerWidth - w - 8);
+    var top = r.top - h - 10;
+    if (top < 8) top = r.bottom + 10;
+    bar.style.left = (window.scrollX + left) + "px";
+    bar.style.top = (window.scrollY + top) + "px";
   }
   function hideFormatBar() { var b = $("#ed-fmt"); if (b) b.style.display = "none"; }
 
@@ -400,9 +430,10 @@
     if (!tools) {
       tools = el("div", "ed-only");
       tools.id = "ed-rowtools";
-      [["edit", "✎", "Edit this entry"], ["add_after", "+", "Add an entry below"], ["move_up", "↑", "Move up"],
-        ["move_down", "↓", "Move down"], ["delete", "✕", "Remove this entry"]].forEach(function (t) {
-        var b = el("button", "", t[1]); b.type = "button"; b.title = t[2]; b.setAttribute("data-row", t[0]);
+      [["edit", "pencil-simple", "Edit this entry"], ["add_after", "plus", "Add an entry below"],
+        ["move_up", "arrow-up", "Move up"], ["move_down", "arrow-down", "Move down"],
+        ["delete", "trash", "Remove this entry"]].forEach(function (t) {
+        var b = el("button", ""); b.innerHTML = svg(t[1]); b.type = "button"; b.title = t[2]; b.setAttribute("data-row", t[0]);
         tools.appendChild(b);
       });
       tools.addEventListener("click", function (ev) {
@@ -512,17 +543,26 @@
     }
     var slot = img.getAttribute("data-slot"), warnings = (payload.warnings || {})[slot] || [];
     var label = ((payload.slots || {})[slot.split("/")[0]] || {}).label || "Image";
-    var warnLabel = warnings.length ? (/resolution/i.test(warnings[0]) ? "⚠ Low resolution" : "⚠ Check image") : "";
+    var warnLabel = warnings.length ? (/resolution/i.test(warnings[0]) ? "Low resolution" : "Check image") : "";
     bar.innerHTML = "<span class='ed-slot-label'>" + label + "</span>" +
-      "<button type='button' data-sl='replace'>Replace…</button><button type='button' data-sl='remove'>Remove</button>" +
-      (warnings.length ? "<button type='button' class='warn' data-sl='warn'>" + warnLabel + "</button>" : "");
+      "<button type='button' data-sl='replace'>" + svg("upload-simple") + "Replace…</button>" +
+      "<button type='button' data-sl='remove'>" + svg("trash") + "Remove</button>" +
+      (warnings.length ? "<button type='button' class='warn' data-sl='warn'>" + svg("warning-circle") + warnLabel + "</button>" : "");
     var w = $("[data-sl=warn]", bar);
     if (w) w.title = warnings.join(" ");
     bar._slot = slot;
     var r = img.getBoundingClientRect();
     bar.style.display = "flex";
-    bar.style.left = (window.scrollX + r.left + 6) + "px";
-    bar.style.top = (window.scrollY + r.top + 6) + "px";
+    var top = r.top - bar.offsetHeight - 8;
+    bar.style.left = (window.scrollX + Math.max(8, Math.min(r.left, window.innerWidth - bar.offsetWidth - 8))) + "px";
+    bar.style.top = (window.scrollY + (top < 8 ? r.top + 8 : top)) + "px";
+  }
+
+  function selectSlot(img) {
+    $$("#pages img.ed-selected").forEach(function (n) { if (n !== img) n.classList.remove("ed-selected"); });
+    if (!img) { var s = $("#ed-slotbar"); if (s) s.style.display = "none"; return; }
+    img.classList.add("ed-selected");
+    showSlotBar(img);
   }
 
   function dropTarget(node) {
@@ -590,8 +630,12 @@
     },
     isEditing: function () { return !!editing; },
     setZoom: function (z) {
+      selectSlot(null);
       var before = window.scrollY / Math.max(1, document.body.scrollHeight);
-      zoom = z === "fit" ? Math.max(0.4, Math.min(2, (window.innerWidth - 40) / $("#pages").offsetWidth)) : +z;
+      var pages = $("#pages"), sheet = $("#pages .sheet"), sheetH = sheet ? sheet.offsetHeight : 1123;
+      zoom = z === "fit" ? Math.max(0.4, Math.min(2, (window.innerWidth - 40) / pages.offsetWidth))
+        : z === "page" ? Math.max(0.3, Math.min(2, (window.innerHeight - 56) / sheetH, (window.innerWidth - 40) / pages.offsetWidth))
+        : +z;
       applyZoom();
       window.scrollTo(0, before * document.body.scrollHeight);
       return zoom;
@@ -628,6 +672,9 @@
       else if (a === "slot-remove" && window.confirm("Remove the cover artwork?")) call("removeSlot", d.slot);
       return;
     }
+    var slotImg = ev.target.closest("#pages img[data-slot]");
+    if (slotImg && !ev.target.closest(".cover-sheet .art")) { ev.preventDefault(); selectSlot(slotImg); return; }
+    if (!ev.target.closest("#ed-slotbar")) selectSlot(null);
     if (ev.target.closest("#ed-pop, #ed-fmt, #ed-rowtools, #ed-slotbar, [data-f], .ed-only")) return;
     var rec = ev.target.closest("#pages [data-rec]");
     if (rec) openRecord(recPath(rec), rec, "update");
@@ -635,12 +682,6 @@
 
   function onMouseOver(ev) {
     if (ev.target.closest("#ed-rowtools, #ed-slotbar, #ed-pop")) return;
-    var img = ev.target.closest("#pages img[data-slot]");
-    if (img && img !== hoverSlot) { hoverSlot = img; showSlotBar(img); }
-    if (!img && !ev.target.closest("#ed-slotbar")) {
-      hoverSlot = null;
-      var s = $("#ed-slotbar"); if (s) s.style.display = "none";
-    }
     var rec = ev.target.closest("#pages [data-rec]");
     if (rec && rec !== hoverRec && !editing) { hoverRec = rec; showRowTools(rec); }
   }
@@ -651,6 +692,7 @@
     document.addEventListener("mouseover", onMouseOver);
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("paste", onPaste, true);
+    document.addEventListener("selectionchange", function () { if (editing && editing.kind === "rich") placeFormatBar(); });
     document.addEventListener("dragover", onDragOver);
     document.addEventListener("drop", onDrop);
     document.addEventListener("focusout", function (ev) {

@@ -112,6 +112,10 @@ class CanvasBridge(QObject):
         self.ws.canvas_rendered(self.page_count)
 
     @Slot(str)
+    def pageMap(self, pages: str) -> None:  # noqa: N802
+        self.ws.set_page_map(json.loads(pages or "{}"))
+
+    @Slot(str)
     def activeSection(self, section_id: str) -> None:  # noqa: N802
         self.ws.sidebar_follow(section_id)
 

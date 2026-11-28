@@ -161,7 +161,8 @@ def secretary_desk(ctx: RenderContext, first: bool) -> str:
                    if any(str(v).strip() for k, v in r.items() if not k.startswith("_"))]
         if not records:
             continue
-        parts.append(f"<div class='bar{' follow' if n else ''}'>{SUBSECTION_BARS[key]}</div>")
+        anchor = f" data-anchor='secretary_desk/{key}'" if ctx.editor else ""
+        parts.append(f"<div class='bar{' follow' if n else ''}'{anchor}>{SUBSECTION_BARS[key]}</div>")
         line = standing(ctx, key)
         if line:
             parts.append(f"<div class='welcome'>{e(line)}</div>")
@@ -415,8 +416,9 @@ def directory(ctx: RenderContext, section_ids: list[str]) -> str:
             for i, r in enumerate(p.get("leadership", {}).get("office_bearers", [])):
                 name = r.get("name", "") + (f"\nEmail: {r['email']}" if r.get("email") else "")
                 f = f"@leadership/office_bearers/{i}"
+                row_attrs = ctx.ra(f) + (" data-anchor='office_bearers'" if ctx.editor and i == 0 else "")
                 parts.append(_dir_row(r.get("role", ""), name, r.get("phones", ""),
-                                      (ctx.ra(f), ctx.fa(f + "/role", "lines"), "", ctx.fa(f + "/phones", "lines"))))
+                                      (row_attrs, ctx.fa(f + "/role", "lines"), "", ctx.fa(f + "/phones", "lines"))))
         elif sid in DIRECTORY_GROUPS:
             key = {"prayer_groups_directory": "prayer_groups"}.get(sid, sid)
             rows = [(i, r) for i, r in enumerate(p.get(key, []))

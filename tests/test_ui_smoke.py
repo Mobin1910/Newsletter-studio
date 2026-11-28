@@ -94,15 +94,20 @@ class WorkspaceTest(unittest.TestCase):
     def test_01_empty_issue_shows_catalogue_sidebar_and_placeholders(self):
         tops = [self.ws.sidebar.topLevelItem(i) for i in range(self.ws.sidebar.topLevelItemCount())]
         items = [t.text(0) for t in tops if t.data(0, 256)]
-        self.assertEqual([t.text(0) for t in tops if not t.data(0, 256)], ["THIS ISSUE", "PARISH PROFILE"])
+        self.assertEqual([t.text(0) for t in tops if not t.data(0, 256)], ["This issue", "Parish profile"])
         catalog = [c["title"] for c in sorted(self.studio.catalog, key=lambda c: c["order"])]
         self.assertEqual(items, ["Cover"] + catalog)  # read from the real catalogue, publication order
         self.assertEqual(self.ws.statuses["cover"].label, "Needs information")
         self.assertEqual(self.ws.statuses["lectionary"].label, "Needs information")
         self.assertTrue(self.js("!!document.querySelector(\".ed-ph[data-section='lectionary']\")"))
         self.assertTrue(self.js("!!document.querySelector('.ed-cover-drop')"))
+        # the cover is in view and needs artwork; elsewhere the note explains the provisional layout
+        self.assertIn("needs attention", self.ws.notice.text())
+        self.ws.sidebar_follow("contact_details")
         self.assertIn("provisional", self.ws.notice.text())
-        self.assertRegex(self.ws.progress_title.text().replace("<b>", "").replace("</b>", ""), r"^\d+ of \d+ sections ready$")
+        self.ws.sidebar_follow("cover")
+        import re as _re
+        self.assertRegex(_re.sub(r"<[^>]+>", "", self.ws.progress_title.text()), r"^\d+ of \d+ sections ready  ·  \d+ to do$")
         self.assertTrue(self.ws.next_btn.text().startswith("Next: "))
 
     def test_02_import_workbook_through_the_tray(self):
@@ -217,13 +222,40 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(self.js("document.querySelectorAll(\"img[data-slot^='app_qr/']\").length"), 2)
         # low-resolution warning on the payment QR is shown on the page
         self.assertTrue(self.js("document.querySelector(\"img[data-slot='payment_qr']\").classList.contains('ed-has-warning')"))
-        self.js("document.querySelector(\"img[data-slot='payment_qr']\").dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))")
+        self.js("document.querySelector(\"img[data-slot='payment_qr']\").click()")
+        self.assertTrue(self.js("document.querySelector(\"img[data-slot='payment_qr']\").classList.contains('ed-selected')"))
         self.assertIn("Low resolution", self.js("document.querySelector('#ed-slotbar').textContent"))
         self.js("window.confirm = function(){return true;}")
         self.rerender(lambda: self.js("document.querySelector(\"#ed-slotbar [data-sl='remove']\").click()"))
         self.assertEqual(self.studio.profile()["payments"]["qr_asset"], "")
         self.rerender(self.ws.undo)
         self.assertTrue(self.studio.profile()["payments"]["qr_asset"])
+
+    def test_10a_next_action_never_points_at_the_section_in_view(self):
+        todo = [s.section_id for s in self.ws.todo]
+        self.assertGreaterEqual(len(todo), 1)
+        self.ws.sidebar_follow(todo[0])
+        if len(todo) > 1:
+            self.assertEqual(self.ws.progress_head.next_id, todo[1])
+            self.assertIn(self.ws.statuses[todo[1]].title, self.ws.next_btn.text())
+        else:
+            self.assertTrue(self.ws.next_btn.isHidden())
+            self.assertIn("needs attention", self.ws.notice.text())
+        self.ws.sidebar_follow("cover")
+        self.assertEqual(self.ws.progress_head.next_id, todo[0])
+
+    def test_10b_contents_show_page_numbers_and_fit_page_zoom(self):
+        self.assertTrue(wait_until(lambda: self.ws.page_map.get("lectionary"), 5000))
+        item = self.ws._find_item("lectionary")
+        self.assertEqual(item.data(0, 256 + 2), str(self.ws.page_map["lectionary"]))
+        self.assertEqual(self.ws.page_map["cover"], 1)
+        self.ws.zoom.setCurrentText("Fit page")
+        self.assertTrue(wait_until(lambda: (self.js("parseFloat(getComputedStyle(document.querySelector('#pages')).transform.split('(')[1] || 1)") or 1) < 1, 5000))
+        self.ws.zoom.setCurrentText("100%")
+        self.ws.toggle_sidebar(False)
+        self.assertTrue(wait_until(lambda: self.ws.splitter.sizes()[0] == 0, 3000))
+        self.ws.toggle_sidebar(True)
+        self.assertTrue(wait_until(lambda: self.ws.splitter.sizes()[0] > 200, 3000))
 
     def test_10_navigation_and_scroll_tracking(self):
         self.ws.canvas.scroll_to("area_wise_prayer_meetings")
