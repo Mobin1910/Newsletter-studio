@@ -190,7 +190,7 @@ class ProgressHeader(QFrame):
         self._bar_anim = None
 
     def _expand(self, open_: bool) -> None:
-        self.toggle.setIcon(icon("caret-down" if not open_ else "caret-right", T["fg.subtle"], 14))
+        self.toggle.setIcon(icon("caret-up" if open_ else "caret-down", T["fg.subtle"], 14))
         target = self.detail.sizeHint().height() if open_ else 0
         motion.animate(self.detail, b"maximumHeight", target, "slow", start=self.detail.maximumHeight())
 

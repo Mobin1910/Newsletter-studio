@@ -10,7 +10,7 @@ import datetime as dt
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtCore import QMargins, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QKeySequence, QPainter, QPixmap
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout,
                                QInputDialog, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QProgressBar,
@@ -280,26 +280,46 @@ class ExportDialog(QDialog):
         self.setWindowTitle("Generated newsletter")
         self.resize(900, 900)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 16)
+        layout.setSpacing(10)
         checks = result.checks
-        summary = (f"{result.page_count} pages · all {len(checks.passed)} checks passed" if checks.ok else
+        title = QLabel("Your newsletter is ready" if checks.ok else "The newsletter needs another look")
+        title.setObjectName("pagetitle")
+        layout.addWidget(title)
+        summary = (f"{result.page_count} pages · all {len(checks.passed)} print checks passed" if checks.ok else
                    "Some checks failed:\n• " + "\n• ".join(checks.failed))
         if not result.uses_template_fonts:
-            summary += " · printed with the bundled fallback typefaces (import the template fonts in Parish profile)"
+            summary += " · set in the bundled look-alike typefaces (import the template fonts in Parish profile)"
+        line = QHBoxLayout()
+        line.setSpacing(8)
+        glyph = QLabel()
+        glyph.setPixmap(icon("check-circle" if checks.ok else "warning-circle",
+                             T["success"] if checks.ok else T["error"], 16).pixmap(16, 16))
+        glyph.setAlignment(Qt.AlignmentFlag.AlignTop)
         info = QLabel(summary)
         info.setWordWrap(True)
-        info.setObjectName("ok" if checks.ok else "error")
-        layout.addWidget(info)
+        info.setObjectName("muted" if checks.ok else "error")
+        line.addWidget(glyph)
+        line.addWidget(info, 1)
+        layout.addLayout(line)
         self.doc = QPdfDocument(self)
         self.doc.load(str(result.output_path))
         self.view = QPdfView(self)
         self.view.setDocument(self.doc)
         self.view.setPageMode(QPdfView.PageMode.MultiPage)
         self.view.setZoomMode(QPdfView.ZoomMode.FitToWidth)
+        self.view.setPageSpacing(24)
+        self.view.setDocumentMargins(QMargins(24, 24, 24, 24))
+        self.view.setFrameShape(QFrame.Shape.NoFrame)
+        self.view.setStyleSheet(f"QPdfView {{ background: {T['workspace']}; border-radius: 6px; }}")
+        desk = self.view.palette()
+        desk.setColor(desk.ColorRole.Dark, QColor(T["workspace"]))  # QPdfView paints the space around pages in Dark
+        self.view.setPalette(desk)
         layout.addWidget(self.view, 1)
         buttons = QHBoxLayout()
-        open_btn = QPushButton("Open in PDF viewer")
+        open_btn = QPushButton(icon("arrow-square-out", T["fg.muted"], 15), " Open in PDF viewer")
         open_btn.clicked.connect(lambda: self._open(result.output_path))
-        self.export_btn = QPushButton("Export PDF…")
+        self.export_btn = QPushButton(icon("download-simple", "#ffffff", 15), " Export PDF…")
         self.export_btn.setObjectName("generate")
         self.export_btn.setEnabled(checks.ok)
         self.export_btn.clicked.connect(self.export)
@@ -548,7 +568,7 @@ class Workspace(QWidget):
         record = self.studio.issue(self.issue_id)
         meta = self.studio.meta(record)
         months = meta.months
-        self.issue_btn.setText(f"{months[0]} – {months[-1]} {meta.year}  ▾")
+        self.issue_btn.setText(f"{months[0]} – {months[-1]} {meta.year}")
         self.identity.setText(meta.cover_volume)
         self.identity.setToolTip(ident.get("church_name") or "")
         self.refresh_canvas()

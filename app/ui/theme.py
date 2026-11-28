@@ -82,6 +82,7 @@ def qss() -> str:
     t, r, f = T, RADII, FONT_PX
     from .icons import icon_path
     down, up = icon_path("chevron-down"), icon_path("chevron-up")
+    caret = icon_path("caret-down", t["fg.muted"])
     return f"""
 * {{ font-family: "{SANS}", "Segoe UI", system-ui, sans-serif; font-size: {f['sm']}px; color: {t['fg.default']}; }}
 QMainWindow, QDialog, QWidget#start, QWidget#library, QWidget#workspace, QWidget#settingspage {{ background: {t['canvas']}; }}
@@ -98,7 +99,8 @@ QLabel#muted, QLabel#sub, QLabel#foot, QLabel#meta {{ color: {t['fg.muted']}; }}
 QLabel#faint {{ color: {t['fg.subtle']}; font-size: {f['xs']}px; }}
 QLabel#serifnote {{ font-family: "{SERIF}"; font-style: italic; color: {t['fg.muted']}; font-size: {f['md']}px; }}
 QLabel#fieldlabel {{ font-family: "{SANS_MEDIUM}"; color: {t['fg.muted']}; font-size: 13px; }}
-QLabel#mono, QLabel#chip {{ font-family: "{MONO}"; font-size: {f['xs']}px; color: {t['fg.muted']}; }}
+QLabel#mono {{ font-family: "{MONO}"; font-size: {f['xs']}px; color: {t['fg.muted']}; }}
+QLabel#chip {{ font-size: {f['sm']}px; color: {t['fg.subtle']}; }}
 QLabel#ok {{ color: {t['success']}; }}
 QLabel#warn {{ color: {t['warning']}; }}
 QLabel#error {{ color: {t['error']}; }}
@@ -210,10 +212,12 @@ QToolButton#brandmark:hover {{ background: {t['accent.solid']}; }}
 QToolButton#crumb {{ color: {t['fg.subtle']}; padding: 5px 6px; }}
 QToolButton#crumb:hover {{ color: {t['fg.default']}; }}
 QLabel#crumbsep {{ color: {t['fg.faint']}; padding: 0 1px; }}
-QToolButton#crumbcurrent {{ font-family: "{SERIF_MEDIUM}"; font-size: 17px; padding: 4px 6px; }}
+QToolButton#crumbcurrent {{ font-family: "{SERIF_MEDIUM}"; font-size: 17px; padding: 4px 22px 4px 6px; }}
+QToolButton#crumbcurrent::menu-indicator {{ image: url("{caret}"); subcontrol-origin: padding;
+    subcontrol-position: right center; width: 10px; height: 10px; right: 6px; }}
 QToolButton#chipbutton {{ border: 1px solid {t['border']}; border-radius: {r['l2']}px; padding: 5px 9px; background: transparent; color: {t['fg.muted']}; }}
 QToolButton#chipbutton:hover {{ border-color: {t['border.hover']}; color: {t['fg.default']}; }}
-QComboBox#zoom {{ border-color: transparent; background: transparent; font-family: "{MONO}"; font-size: {f['xs']}px;
+QComboBox#zoom {{ border-color: transparent; background: transparent; font-size: {f['sm']}px;
                   padding: 4px 22px 4px 6px; min-height: 18px; }}
 QComboBox#zoom:hover {{ background: rgba(29,26,35,0.05); }}
 QPushButton#generate {{ padding: 0 14px 0 11px; min-height: 32px; }}
@@ -246,7 +250,7 @@ QLabel#empty {{ font-family: "{SERIF}"; font-style: italic; color: {t['fg.subtle
 
 /* Settings */
 QFrame#settingsside {{ background: {t['panel']}; border-right: 1px solid {t['border']}; }}
-QLabel#navgroup {{ font-family: "{SERIF}"; font-style: italic; color: {t['fg.subtle']}; font-size: {f['md']}px; padding: 0 12px 6px; }}
+QLabel#navgroup {{ font-family: "{SERIF}"; font-style: italic; color: {t['fg.subtle']}; font-size: {f['md']}px; padding: 0 0 6px 1px; }}
 QFrame#savebar {{ background: {t['canvas']}; border-top: 1px solid {t['border']}; }}
 QFrame#recordpanel {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: {r['l3']}px; }}
 QLabel#monogram {{ background: {t['accent.subtle']}; color: {t['accent.fg']}; border-radius: 8px;

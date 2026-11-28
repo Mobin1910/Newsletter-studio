@@ -124,6 +124,9 @@ def fade_in(widget: QWidget, ms: str = "slow", delay: int = 0, rise: int = 0) ->
     widget.setGraphicsEffect(effect)
 
     def start():
+        from shiboken6 import isValid
+        if not (isValid(widget) and isValid(effect)):
+            return  # the item was replaced before its turn came (e.g. a quick filter change)
         anim = QPropertyAnimation(effect, b"opacity", widget)
         anim.setDuration(duration(ms))
         anim.setEasingCurve(easing())

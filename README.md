@@ -37,7 +37,7 @@ The newsletter is the interface: you work on the actual pages.
    organisations, prayer groups, fellowships, payment details, Parish Directory App, and publication assets.
    In *Publication assets*, import the design (typefaces and page background) from a previous Koinonia PDF.
 2. **New issue…**: choose the quarter; the volume is suggested. The workspace opens on the cover.
-3. **Sources**: import the quarterly workbook (the template is on the start page) and attach Word, PDF or
+3. **Sources**: import the quarterly workbook (save the template from the library’s ⋯ menu) and attach Word, PDF or
    Excel files to the sections they belong to.
 4. **Review on the pages**: the list on the left shows every section in publication order with its status.
    Click any text to correct it; use the row tools to add, move or remove entries; drop the cover picture,
@@ -45,15 +45,17 @@ The newsletter is the interface: you work on the actual pages.
    belong with *Enter content*, *Attach a document…* and *Leave out of this issue*.
 5. **Generate PDF**: inspect every page, then **Export**. Undo/Redo and the correction history cover every change.
 
-![Workspace](docs/screenshots/workspace/01-workspace.png)
+![Library](docs/screenshots/workspace/1440x900/01-home-library.png)
+
+![Workspace](docs/screenshots/workspace/1440x900/04-workspace-100.png)
 
 ## Documentation
 
 * [Product specification](docs/PRODUCT_SPEC.md)
 * [Architecture](docs/ARCHITECTURE.md), [ADR 0001 — desktop framework](docs/adr/0001-desktop-framework.md) and
   [ADR 0002 — document editing canvas](docs/adr/0002-document-editing-canvas.md)
-* [Design system (Park UI)](docs/DESIGN_SYSTEM.md)
-* [Screenshots](docs/screenshots/) — current interface and earlier reference versions (synthetic data)
+* [Design system](docs/DESIGN_SYSTEM.md): tokens, typography, icons, motion and patterns
+* [Screenshots](docs/screenshots/): the current interface at two sizes, motion demos and earlier reference versions (synthetic data)
 * [Building and releasing](docs/RELEASE.md)
 * [Bundled fonts and licences](assets/fonts/README.md)
 * [Legacy Q4 2026 build](legacy_q4/README.md)

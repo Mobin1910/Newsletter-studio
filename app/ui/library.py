@@ -154,13 +154,16 @@ class CoverCard(QWidget):
         lift = MOTION["lift"] * self.hover
         top = MOTION["lift"] - lift
         rect = QRectF(12.5, top, self.card_w - 1, self.cover_h)
-        # soft contact shadow; it spreads as the cover lifts
-        for i, (spread, alpha) in enumerate(((2, 34), (6, 18), (14, 10), (24, 5))):
-            grow = spread * (0.6 + 0.8 * self.hover)
-            shadow = rect.adjusted(-grow * 0.35, grow * 0.5 + lift * 0.4, grow * 0.35, grow * 0.9 + lift * 0.6)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(41, 33, 20, round(alpha * (0.85 + 0.5 * self.hover))))
-            p.drawRoundedRect(shadow, 3 + i, 3 + i)
+        # soft contact shadow, built from many faint layers so it falls off smoothly; it spreads as the cover lifts
+        p.setPen(Qt.PenStyle.NoPen)
+        layers = 16
+        spread = 0.9 + 0.9 * self.hover
+        for i in range(layers, 0, -1):
+            grow = i * spread
+            alpha = (5.5 if i < 3 else 2.2) * (0.75 + 0.6 * self.hover)
+            shadow = rect.adjusted(-grow * 0.55, grow * 0.35 + 1 + lift * 0.5, grow * 0.55, grow * 0.8 + 1 + lift * 0.8)
+            p.setBrush(QColor(41, 33, 20, round(alpha)))
+            p.drawRoundedRect(shadow, 2 + grow, 2 + grow)
         clip = QPainterPath()
         clip.addRoundedRect(rect, 2.5, 2.5)
         p.save()
@@ -586,7 +589,7 @@ class LibraryPage(QWidget):
             if e.state != "archived":
                 counts["all"] += 1
         for key, label in FILTERS:
-            self.filter_buttons[key].setText(f"{label}  {counts[key]}" if counts[key] else label)
+            self.filter_buttons[key].setText(f"{label}  {counts[key]}")
         self.foot.setText(f"{APP_NAME} {APP_VERSION}  ·  works offline  ·  parish data stays on this computer "
                           f"({studio.store.root})")
         self.populate(reveal=False)
@@ -693,7 +696,7 @@ class LibraryPage(QWidget):
         bar.setRange(0, max(1, total))
         bar.setValue(ready)
         bar.setFixedWidth(320)
-        progress = QLabel(f"{ready} of {total} parts ready" + (f"  ·  next: {nxt}" if nxt else "  ·  ready to generate"))
+        progress = QLabel(f"{ready} of {total} sections ready" + (f"  ·  next: {nxt}" if nxt else "  ·  ready to generate"))
         progress.setObjectName("muted")
         self.continue_btn = QPushButton("Continue editing")
         self.continue_btn.setObjectName("primary")

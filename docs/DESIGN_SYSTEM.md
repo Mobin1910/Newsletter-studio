@@ -1,81 +1,233 @@
-# Application design system (Park UI)
+# Application design system
 
-Newsletter Studio's interface follows [Park UI](https://github.com/chakra-ui/park-ui) —
-its tokens and component recipes, recreated natively. The application's windows are
-Qt widgets, so Park UI's React/Vue/Solid components are not used; there is no web
-framework, build step or network dependency. The printed newsletter is **not**
-affected: its design and colours come from the Koinonia template and the issue palette.
+Newsletter Studio is meant to feel like an **editorial publishing studio**. The newsletter is the
+subject, and the interface is the quiet room it is made in. That means:
+- warm paper-toned neutrals, deep ink text and one restrained purple;
+- an editorial serif for titles over a neutral interface sans;
+- hairlines instead of boxes;
+- depth only where one thing really sits on another: pages on the desk, covers on the shelf, menus
+  over content.
 
-Source of truth in code: [`app/ui/theme.py`](../app/ui/theme.py)
+The **printed newsletter is never styled from here**. Its design and colours come from the Koinonia
+template and the issue's palette. Every change to the interface is checked against a hash of the
+print markup (see *Verification* below).
 
-* `qss()` — one Qt stylesheet for every window (start page, workspace, settings, dialogs).
-* `css_variables()` — the same tokens as `--ed-*` CSS variables for the canvas's editor
-  controls ([`assets/editor/editor.css`](../assets/editor/editor.css)).
+The component vocabulary (button variants, inputs, menus, focus) started from Park UI in an earlier
+iteration. The values below are now the product's own.
+
+**Source of truth in code**
+
+| File | Role |
+|---|---|
+| [`app/ui/theme.py`](../app/ui/theme.py) | tokens; `qss()` (one Qt stylesheet for every window); `css_variables()` (the same tokens as `--ed-*` CSS variables for the canvas) |
+| [`app/ui/icons.py`](../app/ui/icons.py) | font registration, Phosphor icons recoloured per use |
+| [`app/ui/motion.py`](../app/ui/motion.py) | the motion primitives and the reduced-motion preference |
+| [`assets/editor/editor.css`](../assets/editor/editor.css) | the canvas's editing controls (format bar, image tools, placeholders), using the `--ed-*` tokens |
 
 ## Tokens
 
-| Park UI | Used for | Value |
+### Colour
+
+| Token | Value | Used for |
 |---|---|---|
-| `purple.9` / `purple.10` | solid buttons (Generate PDF, Save), focus, checked controls | `#8e4ec6` / `#8347b9` |
-| `purple.3` / `purple.11` | selection (section list, tabs, rows), accent text | `#f7edfe` / `#8145b5` |
-| `mauve.1`, white | canvas, surfaces | `#fdfcfd`, `#ffffff` |
-| `mauve.3` | the workspace around the pages | `#f2eff3` |
-| `mauve.4` / `mauve.6` / `mauve.7` | dividers / outline borders / hover borders | `#eae7ec` / `#dbd8e0` / `#d0cdd7` |
-| `mauve.12` / `.11` / `.10` | text default / muted / subtle | `#211f26` / `#65636d` / `#84828e` |
-| `green`, `amber`, `red` (3, 9, 11) | Ready / Needs review, partial / Needs information, errors | Radix scales |
-| radii `l1` `l2` `l3` | 2 px / 4 px (controls) / 6 px (cards, menus, dialogs) | |
-| shadows `sm` `md` `lg` | toolbars on the page / pages and popovers / dialogs | `0 4px 8px mauve.a4, 0 0 1px mauve.a4` (md) |
-| text styles | `sm` 14/20 body, `xs` 12/18 captions, `lg` 18/28 titles, `label` 14 medium | |
+| `paper` | `#f6f4ef` | application background (library, settings content) |
+| `paper.deep` | `#efebe4` | navigation panels (contents, settings navigation) |
+| `desk` | `#e8e4dc` | the desk the A4 pages lie on (canvas, PDF preview) |
+| `sheet` | `#fffefb` | raised surfaces: inputs, menus, record panels |
+| `hairline` / `.strong` / `.hover` | `#e3ded4` / `#d3cdc1` / `#bfb8aa` | dividers / control outlines / hovered outlines |
+| `ink` / `ink.2` / `ink.3` / `ink.4` | `#1d1a23` / `#57525d` / `#8a8590` / `#b3aeb6` | text: default / muted / subtle / faint |
+| `accent` / `accent.hover` | `#6b3fa0` / `#5b3489` | the one primary action per screen, focus, the active item |
+| `accent.tint` / `.tint.2` / `.line` | `#f1ebf7` / `#e8dff2` / `#c9b4e2` | selection backgrounds and accent hairlines |
+| `success`, `warning`, `error` | `#2f7a52`, `#94570a`, `#b23a33` | text of status messages; each has a softer `.dot` for glyphs |
+| text selection | `rgba(107,63,160,0.16)` | selected text, in Qt and on the canvas |
 
-## Typography and icons
+The purple is related to the Koinonia template's `#7030A0` but is darker and greyer, so the interface
+never competes with the issue's own palette.
 
-* **Geist** (Vercel, SIL OFL 1.1) is the interface typeface: Regular, Medium, SemiBold, Bold, plus
-  **Geist Mono** for metadata (volume, zoom). Bundled in `assets/fonts/ui/` and used by both the Qt chrome
-  and the canvas controls. Never used in the newsletter.
-* **Phosphor Icons** (regular weight, MIT) in `assets/ui/icons/`, recoloured per use by
-  `app/ui/icons.py` and rendered at 1× and 2×.
+### Shape, type and depth
 
-## UX patterns
-
-* **Product home, not a table.** The start page leads with the issue in progress: its cover, how many
-  parts are ready, what comes next, and one primary action ("Continue editing"). Earlier issues are
-  quiet rows with a status chip and palette swatch. First run shows the three setup steps instead.
-* **One primary action per screen.** "Continue editing" on the start page, "Generate PDF" in the
-  workspace; everything else is outline, plain or icon-only with a tooltip.
-* **Always show what is left.** The workspace's progress card counts the sections that are ready,
-  says when the page layout is still provisional, and its *Next* link jumps to the first section that
-  needs attention.
-* **Status by shape and colour.** A check for ready, a dashed circle for missing, a warning for
-  partial or due for review, and a minus for left out. The meaning never depends on colour alone.
-* **Group by where information lives.** The section list keeps publication order but is headed
-  *This issue* and *Parish profile*, matching the information lifecycles.
-* **Motion.** Short, eased entrances (ease-out-quint, 200–320 ms) for floating tools and toasts, with
-  a press state on buttons. All of it is switched off under `prefers-reduced-motion`.
-* **Avoided on purpose.** No coloured side-stripes, gradient text, glassmorphism, eyebrow labels on every
-  section, or card grids.
-
-## Components
-
-| Park UI recipe | Where |
+| Token | Value |
 |---|---|
-| Button `solid` / `outline` / `plain` | primary actions / secondary actions / toolbar |
-| Input, Select, Number input (`outline`, accent focus ring) | forms, record editor, zoom |
-| Menu (surface, `l3`, items `l2`) | issue menu, palette menu, context menus |
-| Tabs (`line`) | settings and parish profile |
-| Tree view (muted items, accent when selected) | the section list |
-| Table (muted `xs` header, row dividers) | issues, profile lists |
-| Card (`outline`) | sources, placeholders for missing sections, group boxes |
-| Badge (`subtle` / `outline`) | section statuses and lifecycle labels on the page |
-| Dialog content | the record editor next to a record |
-| Toggle group | the rich-text format bar |
-| Tooltip, Toast, Progress, Slider | as named |
+| radii `l1` / `l2` / `l3` | 3 px (chips) / 6 px (controls) / 10 px (panels, menus, popovers) |
+| type scale (px) | `xs` 12 · `sm` 14 · `md` 15 · `lg` 18 · `xl` 22 · `2xl` 26 · `display` 32 |
+| page shadow (canvas) | `0 1px 1px` 6 %, `0 3px 8px` 7 %, `0 14px 32px` 7 % of a warm brown (`41,33,20`), so a sheet reads as paper rather than a floating card |
+| cover shadow (library) | 16 faint layered rounded rectangles under the cover; the layers spread and deepen as the cover lifts on hover |
 
-Dark mode is not enabled (Park UI provides dark values; the app uses the light theme).
+## Typography
 
-## Licence
+| Face | Where | Why |
+|---|---|---|
+| **Newsreader** (Production Type, OFL): Regular, Italic, Medium, SemiBold | Titles: the issue name in the library and toolbar, page titles in Settings, group headings (*This issue*, *Parish profile*, *Annual review*) in italic | It gives the editorial voice. It is used for headings only, never for controls or body text. |
+| **Geist** (Vercel, OFL): Regular, Medium, SemiBold, Bold | All interface text: controls, labels, body copy, the canvas's editing tools | Neutral and legible at 12–15 px |
+| **Geist Mono** | File paths, page numbers in the contents | Only where alignment of digits matters. Volume numbers and zoom were moved back to Geist because mono read as "technical" |
 
-Geist and Geist Mono: © 2023 Vercel, SIL Open Font License 1.1 (`assets/fonts/ui/OFL-Geist.txt`).
-Phosphor Icons: © Phosphor Icons, MIT (`assets/ui/icons/LICENSE-Phosphor.txt`).
-Park UI is © 2025 Christian Schröter (cschroeter), MIT licence. The colour values above are
-Park UI's (from the Radix Colors scales, MIT). Only token values and visual specifications
-were taken; no Park UI source code is included in the application.
+The faces are bundled in `assets/fonts/ui/` and registered at start-up. Qt registers each static weight
+as its own family, which is why `theme.py` names `Geist Medium`, `Newsreader SemiBold` and so on
+explicitly. None of these faces is ever used in the newsletter.
+
+There are no uppercase eyebrow labels. Group headings are sentence-case serif italics.
+
+## Icons
+
+[Phosphor](https://phosphoricons.com) at regular weight (MIT), about 80 SVGs in
+`assets/ui/icons/`:
+- **In Qt:** `icon(name, colour, size)` recolours an icon and renders it at 1× and 2×.
+  `icon_path(name, colour)` writes a recoloured copy for stylesheet `url(...)` rules (carets).
+- **On the canvas:** the editing tools receive the same SVGs through `window.ED_ICONS`, so the format
+  bar, image tools and crop tools use the same set.
+
+No emoji or text glyphs (▾, ⚠) are used as icons.
+
+## Motion
+
+Motion is fast, decelerating and never bounces. Nothing moves on its own, and every animation
+answers something the person did.
+
+| Token | Value | Used for |
+|---|---|---|
+| `fast` | 120 ms | hover, press, small state changes |
+| `base` | 180 ms | revealing contextual controls, the contents highlight gliding to a new section |
+| `slow` | 260 ms | panels (contents, source tray, progress detail), page changes in Settings, the library's view switch |
+| `emphasis` | 320 ms | opening a publication (crossfade from the library to the workspace) |
+| `stagger` | 24 ms | between covers revealed together (at most six are staggered) |
+| easing | `OutCubic` entering, `InCubic` leaving; CSS `cubic-bezier(0.2,0.8,0.2,1)` / `(0.4,0,1,1)` | |
+| `lift` / `press` | 6 px / 1 px | a cover rising on hover / a button sinking when pressed |
+
+**Primitives** (`motion.py`):
+
+| Primitive | Behaviour |
+|---|---|
+| `animate` | a property animation |
+| `Driver` | a 0→1 eased value for hover and selection; a half-finished change takes proportionally less time |
+| `fade_in` | an optional rise; safe if the widget is replaced first |
+| `stagger` | reveals several widgets in turn |
+| `crossfade` | a snapshot of the old page fades out above the new one |
+
+**Canvas:**
+- New pages are laid out off-screen and swapped in whole, so an edit never flashes an empty desk.
+- A placed or replaced image settles in (`ed-arrived`).
+- The format bar and image tools fade in, and buttons press.
+
+**Reduced motion:** every primitive jumps straight to its end state when reduced motion is on.
+
+| Source | Detail |
+|---|---|
+| Settings › Storage and this computer › Motion | *Follow this computer's setting* / *Reduce motion* / *Full motion* |
+| the operating system | Windows client-area animation setting; macOS *Reduce motion* |
+| `KOINONIA_REDUCE_MOTION=1` | environment variable |
+
+The canvas receives the same flag (`body.ed-reduce`) and also honours `prefers-reduced-motion`.
+
+The motion is demonstrated in [`docs/screenshots/motion/`](screenshots/motion/).
+
+## Components and patterns
+
+### Library (home)
+- **A publication library, not a dashboard.** A compact masthead, then the issue in progress with its
+  real cover. Next to the cover:
+  - title, volume, status, last edited and palette;
+  - how many sections are ready, and the next one;
+  - one *Continue editing* action;
+  - a short *Still to do* list.
+- **Covers are never invented when a real one exists** (`app/ui/covers.py`). In order:
+  1. page 1 of the exported PDF;
+  2. page 1 of the latest preview;
+  3. the issue's artwork composed with the masthead, volume and quarter;
+  4. only then, a typographic placeholder in the palette's ink.
+
+  Thumbnails are cached in the issue's folder.
+- **The collection**:
+  - a gallery of three or four covers per row, or a list view;
+  - filters with counts: All, Drafts, Ready to export, Exported, Shared, Archived;
+  - search.
+- **Each issue**:
+  - hovering lifts the cover and reveals *Open* and a menu: Continue / Open, View final PDF, Export
+    another copy, Share, Duplicate as new draft, Archive, Delete;
+  - *Delete* asks first and refuses historical records;
+  - exporting never marks an issue as shared: sharing is a separate, explicit act in the Share
+    dialog.
+
+### Workspace
+- **Toolbar**, in one quiet row:
+  - brand mark, contents toggle, the *Library / issue* breadcrumb and volume;
+  - the issue menu: palette, volume, Parish profile, Settings, Back to library;
+  - save state, undo and redo, Sources, zoom (*Fit page*, *Fit width*, 50–150 %);
+  - one solid *Generate PDF*.
+- **Progress header**:
+  - "*N* of *M* sections ready · *K* to do" over a 3 px bar;
+  - *Next* never points at the section being viewed;
+  - a note for the current section;
+  - an expandable list of what is left.
+- **Contents**:
+  - a table of contents grouped *This issue* / *Parish profile*;
+  - subsections are indented on a guide line;
+  - a status glyph by shape (check, dashed circle, warning, minus), page numbers on the right;
+  - a highlight that glides to the active section;
+  - collapsible.
+- **Canvas**: A4 sheets on the desk with paper-like depth and 36 px between pages.
+  - **Editing text:** a subtle outline marks the field. The format bar appears at the selection and
+    uses Phosphor icons with tooltips.
+  - **Images:** a clicked image gets a clear selection ring and a small bar with *Replace…*, *Remove*
+    and any warning. The cover has its own position, zoom and reset tools, with resolution warnings
+    placed directly above them.
+- **Missing content** is shown where it belongs, in a dashed placeholder. Status is quiet text after a
+  coloured dot, never a filled pill. The placeholder offers *Add*, *Attach a document…* or *Leave out*.
+
+### Settings
+- **Navigation:** a left navigation in four groups (*Parish profile*, *Annual review*, *Publication
+  design*, *Local data*) and one focused page at a time.
+- **Pages:** each page has a serif title, a one-line explanation and a review line ("Reviewed …
+  · next review …" with *Mark as reviewed*).
+- **People and records** (office bearers, organisations, prayer groups, fellowships, QR codes, store
+  links):
+  - readable rows with a monogram, name, role and contact;
+  - a detail editor beside them;
+  - roles are free text with suggestions;
+  - there is no limit on the number of records.
+- **Saving:** a save bar shows unsaved changes and asks before closing. Review reminders never expire
+  and never delete anything.
+- **Onboarding** uses the same pages as steps, with *Save and finish later*.
+
+### Rules we hold to
+- One primary (solid purple) action per screen; everything else is outline, quiet or icon-only with a
+  tooltip.
+- Status is never colour alone: shape and words carry it too.
+- Avoided on purpose:
+  - gradients as decoration, glassmorphism, coloured side-stripes;
+  - badge confetti, uppercase eyebrows, card grids and dashboard tiles;
+  - decorative or idle animation.
+
+## Architecture decision: Qt widgets + canvas CSS, no React
+
+The windows are Qt widgets styled by one stylesheet. The document canvas is a QtWebEngine page that
+renders the real print markup with editor-only controls on top.
+
+React (or another web framework) was considered for the chrome and rejected, for four reasons:
+- It would add a build step and a second UI runtime.
+- It would duplicate the token system.
+- It would make reduced-motion and focus handling diverge between the two halves.
+- It would buy nothing the canvas needs.
+
+Everything runs offline:
+- no CDN, no remote fonts;
+- the canvas loads its fonts, icons and scripts from the application's own files.
+
+## Verification
+
+* `tests/test_ui_smoke.py`, `tests/test_library.py` and `tests/test_settings.py` drive the real
+  widgets offscreen. The cases include filters, actions, record editing, progress and *Next*, page
+  numbers, fit page and collapsing the contents.
+* The print markup is checked against a hash of the body HTML generated for the synthetic fixture.
+  Editor-only attributes are added only when `RenderContext.editor` is true.
+* Screenshots of every scene at 1440 × 900 and 1280 × 800 are produced from the running application by
+  `tools/workspace_screenshots.py`. The motion GIFs are produced by `tools/motion_demos.py`. Both use
+  the synthetic library from `tools/sample_library.py`.
+
+## Licences
+
+* Geist and Geist Mono: © 2023 Vercel, SIL Open Font License 1.1 (`assets/fonts/ui/OFL-Geist.txt`).
+* Newsreader: © 2020 The Newsreader Project Authors (Production Type), SIL Open Font License 1.1
+  (`assets/fonts/ui/OFL-Newsreader.txt`).
+* Phosphor Icons: © Phosphor Icons, MIT (`assets/ui/icons/LICENSE-Phosphor.txt`).
+* Park UI (© Christian Schröter, MIT) informed the component vocabulary of an earlier iteration. No
+  Park UI source code is included.

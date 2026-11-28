@@ -84,12 +84,14 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 .ed-ph .ed-err { color: var(--ed-error); }
 .ed-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 /* status as a Park UI badge (subtle) */
-.ed-ph-status { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin: 4px 0 8px;
-                border-radius: var(--ed-r2); font-size: 12px; font-weight: 500; }
-.ed-st-missing { color: var(--ed-error); background: var(--ed-error-bg); }
-.ed-st-partial, .ed-st-review { color: var(--ed-warning); background: var(--ed-warning-bg); }
-.ed-st-ready { color: var(--ed-success); background: #e6f6eb; }
-.ed-st-excluded { color: var(--ed-fg-muted); background: var(--ed-gray-a3); }
+/* status as quiet text led by a small dot: colour marks the state, never fills a pill */
+.ed-ph-status { display: inline-flex; align-items: center; gap: 7px; margin: 2px 0 8px;
+                font-size: 12px; font-weight: 500; color: var(--ed-fg-muted); }
+.ed-ph-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ed-st-missing::before { background: var(--ed-error); }
+.ed-st-partial::before, .ed-st-review::before { background: var(--ed-warning); }
+.ed-st-ready::before { background: var(--ed-success); }
+.ed-st-excluded::before { background: var(--ed-fg-subtle, #a19ea8); }
 
 /* Cover */
 .ed-empty-cover { background: #16142a !important; }
@@ -108,9 +110,13 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 .ed-cover-tools .ed-hint { color: var(--ed-fg-muted); flex: 1; padding-left: 4px; }
 .ed-cover-tools label { display: inline-flex; align-items: center; gap: 8px; color: var(--ed-fg-muted); font-weight: 500; }
 .ed-cover-tools input[type=range] { width: 120px; accent-color: var(--ed-accent); }
-.ed-cover-warn { position: absolute; left: 12pt; right: 12pt; top: 12pt; margin-left: 130pt; padding: 8px 12px;
+.ed-cover-tools .ed-btn svg { width: 14px; height: 14px; fill: currentColor; }
+/* a warning about the artwork sits with the artwork's own tools, above them */
+.ed-cover-warn { position: absolute; left: 12pt; right: 12pt; bottom: calc(841.89pt - 486pt + 8px); padding: 8px 12px;
+                 display: flex; gap: 8px; align-items: flex-start;
                  background: var(--ed-warning-bg); color: var(--ed-warning); border: 1px solid var(--ed-warning-border);
                  border-radius: var(--ed-r3); }
+.ed-cover-warn svg { width: 16px; height: 16px; flex: none; fill: currentColor; margin-top: 1px; }
 
 /* Format bar (Park UI toggle group in a surface popover) */
 #ed-fmt { position: absolute; z-index: var(--z-fmt); display: none; gap: 1px; align-items: center; background: var(--ed-surface);

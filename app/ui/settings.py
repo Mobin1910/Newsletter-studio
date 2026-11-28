@@ -174,9 +174,9 @@ class OnboardingDialog(QDialog):
         self.status = QLabel("")
         self.status.setObjectName("muted")
         self.status.setWordWrap(True)
-        back = QPushButton("Back")
+        back = self.back_btn = QPushButton("Back")
         back.clicked.connect(lambda: self._go(-1))
-        nxt = QPushButton("Next")
+        nxt = self.next_btn = QPushButton("Next")
         nxt.clicked.connect(lambda: self._go(1))
         later = QPushButton("Save and finish later")
         later.setObjectName("quiet")
@@ -208,6 +208,9 @@ class OnboardingDialog(QDialog):
         if key:
             self.editor.show_page(key)
             motion.fade_in(self.editor.currentWidget(), "slow")
+            index = self.step_keys.index(key) if key in self.step_keys else 0
+            self.back_btn.setEnabled(index > 0)  # nothing before the first step
+            self.next_btn.setEnabled(index < len(self.step_keys) - 1)
 
     def _go(self, step: int) -> None:
         index = self.step_keys.index(self.steps.current_key()) if self.steps.current_key() in self.step_keys else 0

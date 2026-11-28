@@ -54,7 +54,8 @@ class Field(QWidget):
         lay.addWidget(title)
         if kind == "multiline":
             self.input = QPlainTextEdit()
-            self.input.setFixedHeight(74)
+            # the application stylesheet's min-height would otherwise win over a fixed height
+            self.input.setStyleSheet("QPlainTextEdit { min-height: 54px; max-height: 54px; }")
             self.input.setTabChangesFocus(True)
             self.input.textChanged.connect(lambda *_: self.edited.emit())
         elif kind == "asset":

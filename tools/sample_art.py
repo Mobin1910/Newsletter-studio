@@ -24,7 +24,7 @@ def _lerp(a, b, t):
     return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
 
-def cover_art(path: Path, scene: str = "dawn", size=(1240, 1754), seed: int = 3) -> Path:
+def cover_art(path: Path, scene: str = "dawn", size=(1300, 1838), seed: int = 3) -> Path:
     top, bottom, sun, (far, near), ground = SCENES[scene]
     w, h = size
     rnd = random.Random(seed + len(scene))

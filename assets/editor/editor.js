@@ -137,13 +137,15 @@
       var pct = Math.round((info.crop.scale || 1) * 100);
       bar.innerHTML = "<span class='ed-hint'>Drag the picture to position it</span>" +
         "<label>Zoom <input type='range' min='100' max='400' step='5' value='" + pct + "' id='ed-zoom'></label>" +
-        "<button type='button' class='ed-btn' data-act='crop-reset'>Reset</button>" +
-        "<button type='button' class='ed-btn' data-act='slot-add' data-slot='cover'>Replace…</button>" +
-        "<button type='button' class='ed-btn' data-act='slot-remove' data-slot='cover'>Remove</button>";
+        "<button type='button' class='ed-btn' data-act='crop-reset'>" + svg("frame-corners") + "Reset</button>" +
+        "<button type='button' class='ed-btn' data-act='slot-add' data-slot='cover'>" + svg("upload-simple") + "Replace…</button>" +
+        "<button type='button' class='ed-btn' data-act='slot-remove' data-slot='cover'>" + svg("trash") + "Remove</button>";
       sheet.appendChild(bar);
       var warn = (data.warnings || {}).cover || [];
       if (warn.length) {
-        var w = el("div", "ed-only ed-cover-warn", "⚠ " + warn.join(" "));
+        var w = el("div", "ed-only ed-cover-warn");
+        w.innerHTML = svg("warning-circle") + "<span></span>";
+        w.lastChild.textContent = warn.join(" ");
         sheet.appendChild(w);
       }
       setTimeout(function () { setupCrop(sheet, info); }, 0);
