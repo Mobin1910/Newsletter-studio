@@ -1,53 +1,146 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "workbook_name": "Stephanian Koinonia Quarterly Input",
-  "description": "Only Issue Details is mandatory. Optional content worksheets are assessed before generation.",
+  "description": "One workbook per quarter. Only 'Issue Details' is required. Every other worksheet is optional: leave it out or empty when a section has no content this quarter; the application asks the administrator to confirm each omission. Do not invent content to fill a sheet.",
   "required_sheets": ["Issue Details"],
   "sheets": {
     "Issue Details": {
-      "required": true,
-      "columns": ["Field", "Value"],
-      "required_fields": ["Year", "Quarter"],
-      "optional_fields": ["Volume"]
+      "section": null,
+      "layout": "fields",
+      "columns": [
+        {"key": "field", "header": "Field"},
+        {"key": "value", "header": "Value"}
+      ],
+      "fields": [
+        {"key": "year", "label": "Year", "type": "year", "required": true, "help": "Four-digit year, e.g. 2027"},
+        {"key": "quarter", "label": "Quarter", "type": "quarter", "required": true, "help": "1, 2, 3 or 4 (Q1-Q4 also accepted)"},
+        {"key": "volume", "label": "Volume", "type": "int", "required": false, "help": "Optional; the app suggests the next volume"},
+        {"key": "title", "label": "Issue Title", "type": "text", "required": false, "help": "Optional; defaults to the newsletter title"}
+      ]
     },
     "Vicar's Message": {
-      "required": false,
-      "columns": ["Paragraph", "Closing", "Sign-off", "Date"],
-      "notes": "A supporting DOCX may also be uploaded and explicitly assigned to this section."
+      "section": "vicar_message",
+      "layout": "parts",
+      "columns": [
+        {"key": "part", "header": "Part", "aliases": ["Type"], "required": true,
+         "help": "Paragraph, Closing, Sign-off or Date. Use one row per paragraph."},
+        {"key": "text", "header": "Text", "type": "multiline", "required": true}
+      ],
+      "parts": {"paragraph": "paragraphs", "closing": "closing", "sign-off": "sign_off", "signoff": "sign_off", "sign off": "sign_off", "date": "date"},
+      "legacy_columns": ["Paragraph", "Closing", "Sign-off", "Date"]
     },
     "Secretary's Desk": {
-      "required": false,
-      "columns": ["Category", "Name / Details", "Date", "Notes"],
-      "allowed_categories": ["Baptism", "Holy Matrimony", "Obituary"]
+      "section": "secretary_desk",
+      "layout": "grouped",
+      "group_by": "category",
+      "groups": {"baptism": "baptism", "holy matrimony": "holy_matrimony", "matrimony": "holy_matrimony", "wedding": "holy_matrimony", "obituary": "obituary"},
+      "columns": [
+        {"key": "category", "header": "Category", "required": true, "help": "Baptism, Holy Matrimony or Obituary"},
+        {"key": "name", "header": "Name", "aliases": ["Name / Details", "Names"], "required": true},
+        {"key": "details", "header": "Details", "type": "multiline", "aliases": ["Notes"]},
+        {"key": "er_number", "header": "ER Number", "type": "er", "aliases": ["ER", "ER No"]},
+        {"key": "prayer_group", "header": "Prayer Group", "aliases": ["Group"]},
+        {"key": "date", "header": "Date", "type": "date_text"}
+      ]
     },
     "Newborn Babies": {
-      "required": false,
-      "columns": ["Parents", "ER Number", "Prayer Group", "Date", "Announcement"]
+      "section": "newborn_babies",
+      "layout": "records",
+      "columns": [
+        {"key": "parent_1", "header": "Parent 1", "aliases": ["Father", "Parents"], "required": true},
+        {"key": "parent_2", "header": "Parent 2", "aliases": ["Mother"]},
+        {"key": "er_number", "header": "ER Number", "type": "er", "aliases": ["ER", "ER No"]},
+        {"key": "prayer_group", "header": "Prayer Group", "aliases": ["Group"]},
+        {"key": "child", "header": "Baby", "aliases": ["Child"], "help": "boy, girl, twins..."},
+        {"key": "date", "header": "Date of Birth", "type": "date_text", "aliases": ["Date"]},
+        {"key": "announcement", "header": "Announcement", "type": "multiline",
+         "help": "Optional. When filled, this exact wording is printed instead of the standard sentence."}
+      ]
     },
     "New Members": {
-      "required": false,
-      "columns": ["Prayer Group", "Head of Family", "ER Number", "Home Address", "Mobile", "Family Members"]
+      "section": "new_members",
+      "layout": "records",
+      "columns": [
+        {"key": "prayer_group", "header": "Prayer Group", "aliases": ["Prayer Grp", "Group"]},
+        {"key": "head_of_family", "header": "Head of Family", "aliases": ["HOF"], "required": true},
+        {"key": "er_number", "header": "ER Number", "type": "er", "aliases": ["ER", "ER No"]},
+        {"key": "address", "header": "Home Address", "type": "multiline", "aliases": ["Address"]},
+        {"key": "mobile", "header": "Mobile", "aliases": ["Phone", "Mobile Number"]},
+        {"key": "family_members", "header": "Family Members", "type": "multiline", "aliases": ["Members"]}
+      ]
     },
     "Major Upcoming Events": {
-      "required": false,
-      "columns": ["Month", "Date", "Time", "Event", "Description"]
+      "section": "major_upcoming_events",
+      "layout": "records",
+      "columns": [
+        {"key": "month", "header": "Month", "type": "month", "required": true},
+        {"key": "date", "header": "Date", "type": "date_text", "required": true, "help": "e.g. 4th October, or 10th, 11th, 17th December"},
+        {"key": "time", "header": "Time", "type": "time"},
+        {"key": "event", "header": "Event", "type": "multiline", "required": true},
+        {"key": "description", "header": "Description", "type": "multiline"}
+      ]
     },
     "Lectionary": {
-      "required": false,
-      "columns": ["Day", "Month", "Date", "Language", "Time", "Theme / Special Day", "1st Lesson", "2nd Lesson", "Epistle", "Worship Assistance", "Kiss of Peace", "Offertory", "Prayer"]
+      "section": "lectionary",
+      "layout": "records",
+      "sheet_aliases_prefix": ["Lectionary"],
+      "columns": [
+        {"key": "day", "header": "Day", "help": "Informational; the printed weekday is taken from the calendar date"},
+        {"key": "month", "header": "Month", "type": "month", "required": true},
+        {"key": "date", "header": "Date", "type": "day_of_month", "required": true, "help": "Day of the month, e.g. 4 or 4th"},
+        {"key": "language", "header": "Language", "required": true},
+        {"key": "time", "header": "Time", "type": "time", "required": true},
+        {"key": "service", "header": "Service", "aliases": ["Worship"], "help": "Optional; defaults to Holy Qurbana"},
+        {"key": "theme", "header": "Theme / Special Day", "type": "multiline", "aliases": ["Theme/Special Day", "Theme", "Special Day"]},
+        {"key": "first_lesson", "header": "1st Lesson", "type": "multiline", "aliases": ["First Lesson"]},
+        {"key": "second_lesson", "header": "2nd Lesson", "type": "multiline", "aliases": ["Second Lesson"]},
+        {"key": "epistle", "header": "Epistle", "type": "multiline"},
+        {"key": "worship_assistance", "header": "Worship Assistance", "type": "multiline"},
+        {"key": "kiss_of_peace", "header": "Kiss of Peace", "type": "multiline"},
+        {"key": "offertory", "header": "Offertory", "type": "multiline"},
+        {"key": "prayer", "header": "Prayer", "type": "multiline"}
+      ]
     },
     "Area Wise Prayer Meeting": {
-      "required": false,
-      "columns": ["Date", "Prayer Group", "Time", "Member Name", "ER Number", "Address"],
-      "notes": "Use one record per row. The importer may also accept the existing merged-date workbook format."
+      "section": "area_wise_prayer_meetings",
+      "layout": "records",
+      "sheet_aliases_prefix": ["Area Wise Prayer", "Prayer Meeting"],
+      "fill_down": ["date"],
+      "columns": [
+        {"key": "date", "header": "Date", "type": "full_date", "required": true, "help": "e.g. 4th October 2026. Repeat the date (or merge the cells) for several meetings on one day."},
+        {"key": "prayer_group", "header": "Prayer Group", "required": true},
+        {"key": "time", "header": "Time", "type": "time"},
+        {"key": "member_name", "header": "Member Name", "aliases": ["Host"]},
+        {"key": "er_number", "header": "ER Number", "type": "er", "aliases": ["ER", "ER No"]},
+        {"key": "address", "header": "Address", "type": "multiline"}
+      ],
+      "legacy_layouts": [
+        {"name": "combined-2026", "columns": [
+          {"key": "date", "header": "Date", "type": "full_date", "required": true},
+          {"key": "group_and_time", "header": "Prayer Group and Time", "required": true},
+          {"key": "member_details", "header": "Member Name and ER Number", "type": "multiline", "required": true}
+        ]}
+      ]
     },
     "Birthdays": {
-      "required": false,
-      "columns": ["Month", "Date", "Member Name", "ER Number"]
+      "section": "birthdays",
+      "layout": "records",
+      "columns": [
+        {"key": "month", "header": "Month", "type": "month", "required": true},
+        {"key": "date", "header": "Date", "type": "day_of_month", "required": true},
+        {"key": "name", "header": "Member Name", "aliases": ["Name"], "required": true},
+        {"key": "er_number", "header": "ER Number", "type": "er", "aliases": ["ER", "ER No"]}
+      ]
     },
     "Marriage Anniversaries": {
-      "required": false,
-      "columns": ["Month", "Date", "Names", "ER Number"]
+      "section": "marriage_anniversaries",
+      "layout": "records",
+      "columns": [
+        {"key": "month", "header": "Month", "type": "month", "required": true},
+        {"key": "date", "header": "Date", "type": "day_of_month", "required": true},
+        {"key": "names", "header": "Couple Name", "aliases": ["Names", "Couple"], "required": true},
+        {"key": "er_number", "header": "ER Number", "type": "er", "aliases": ["ER", "ER No"]}
+      ]
     }
   }
 }

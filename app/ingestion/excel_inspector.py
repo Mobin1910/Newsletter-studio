@@ -1,4 +1,9 @@
-"""Inspect a quarterly workbook against the versioned input contract."""
+"""Quick structural inspection of a quarterly workbook (no record parsing).
+
+The full reader is ``workbook_parser.parse_workbook``; this inspector is kept for
+fast structure checks and accepts both v1 (header strings) and v2 (column
+objects; only required columns are enforced) schemas.
+"""
 from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
@@ -115,7 +120,8 @@ def inspect_workbook(path: str | Path, schema: Mapping[str, Any]) -> WorkbookIns
             issue_details = _read_issue_details(ws, errors)
             sheet_results.append(SheetInspection(sheet_name, "available" if not errors else "invalid", 1))
             continue
-        expected = tuple(config.get("columns", []))
+        expected = tuple(c["header"] if isinstance(c, dict) else c for c in config.get("columns", [])
+                         if not (isinstance(c, dict) and not c.get("required", True)))
         header = next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ())
         actual = tuple(_normalise(value) for value in header)
         missing = tuple(column for column in expected if column not in actual)
