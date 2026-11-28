@@ -144,6 +144,7 @@ table.bank col.k {{ width: 108pt; }}
 .login {{ text-align: center; color: {P}; margin-top: 14pt; }}
 .login u {{ text-decoration: underline; }}
 .dotrule {{ margin-top: 22pt; height: 1.2pt; }}
+.dotrule svg {{ display: block; width: 100%; height: 1.2pt; }}
 
 /* Vicar's message */
 .vicar {{ font-size: 13pt; line-height: 18.25pt; text-align: justify; }}
