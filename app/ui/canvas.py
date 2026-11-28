@@ -222,6 +222,7 @@ class DocumentCanvas(QWebEngineView):
         self.interceptor = OfflineInterceptor(self)
         self.profile_.setUrlRequestInterceptor(self.interceptor)
         self.page_ = CanvasPage(self.profile_, self)
+        self.profile_.setParent(self.page_)  # released after the page, as QtWebEngine requires
         settings = self.page_.settings()
         settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)  # so they are seen and blocked
         settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
