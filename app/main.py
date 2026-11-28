@@ -1,0 +1,40 @@
+"""Application entry point.
+
+    python -m app                 start the desktop application
+    <app> --print-worker job.json run the PDF print worker (used internally)
+    <app> --data-dir PATH         use another data folder (portable use, testing)
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv if argv is None else argv)
+    if "--print-worker" in argv:
+        from .render.print_worker import run
+        return run(argv[argv.index("--print-worker") + 1])
+    if "--data-dir" in argv:
+        os.environ["KOINONIA_DATA_DIR"] = argv[argv.index("--data-dir") + 1]
+    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-background-networking")
+    from PySide6.QtWidgets import QApplication
+    from .services.studio import Studio
+    from .ui.common import APP_QSS
+    from .ui.main_window import MainWindow
+    from .version import APP_NAME
+
+    app = QApplication(argv[:1])
+    app.setApplicationName(APP_NAME)
+    app.setStyleSheet(APP_QSS)
+    studio = Studio()
+    window = MainWindow(studio)
+    window.show()
+    window.show_dashboard()
+    if studio.needs_onboarding():
+        window.onboarding()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

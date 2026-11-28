@@ -302,6 +302,23 @@ class Studio:
         self.store.save_issue(record)
         return list(inspect_artwork(self.store.asset_path(record["cover"]["artwork"]), crop).warnings)
 
+    def cover_preview(self, issue_id: str) -> Path:
+        """Render the complete cover with the current crop (for the Theme and cover screen)."""
+        from ..render.engine import render_cover_preview
+        record = self.issue(issue_id)
+        cover = record.get("cover", {})
+        if not cover.get("artwork"):
+            raise WorkflowError("Upload the cover artwork first.")
+        folder = self.store.issue_dir(issue_id) / "drafts"
+        folder.mkdir(parents=True, exist_ok=True)
+        work = self.store.new_work_dir("cover")
+        try:
+            return render_cover_preview(self.meta(record), self.profile(), self.store.asset_path(cover["artwork"]),
+                                        CoverCrop.from_dict(cover.get("crop")), self.store.asset_path,
+                                        folder / "cover-preview.pdf", work)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
     # ================================================================ review
     def set_decision(self, issue_id: str, key: str, decision: str | None) -> None:
         record = self.issue(issue_id)

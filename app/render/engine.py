@@ -215,3 +215,18 @@ def generate_newsletter(request: GenerationRequest,
     finally:
         if not request.keep_work_files:
             shutil.rmtree(work, ignore_errors=True)
+
+
+def render_cover_preview(issue: IssueMetadata, profile: Mapping[str, Any], artwork: Path, crop: CoverCrop,
+                         asset_path: Callable[[str], Path | None], output: Path, work_dir: Path) -> Path:
+    """Print only the cover (same renderer as the newsletter) for the crop/position preview."""
+    work_dir.mkdir(parents=True, exist_ok=True)
+    faces, _ = resolve_font_faces(profile.get("publication_assets", {}).get("template_fonts", {}), asset_path)
+    page = work_dir / "cover-preview.html"
+    page.write_text(cover_html(issue, profile, Path(artwork), crop, asset_path, font_face_css(faces)),
+                    encoding="utf-8")
+    try:
+        print_html([PrintJob(page, output, (PAGE_W, PAGE_H), (0, 0, 0, 0))], work_dir)
+    finally:
+        page.unlink(missing_ok=True)
+    return output

@@ -51,6 +51,7 @@ def empty_profile() -> dict[str, Any]:
         "setup_complete": False,
         "identity": {
             "church_name": "",
+            "short_name": "",
             "publication_title": "Stephanian Koinonia",
             "seal_ring_top": "",
             "seal_ring_bottom": "",
