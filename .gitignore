@@ -1,4 +1,27 @@
+# Private parish content and generated working files
 sources/
 build/
 out/
 HANDOFF.md
+
+# Python/runtime artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Local parish profile, secrets, uploads, histories and generated assets
+.local-data/
+user-data/
+parish-profile.json
+theme-history.json
+issue-history.json
+*.local.json
+
+# Desktop build outputs
+dist/
+release/
+*.spec
