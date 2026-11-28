@@ -53,7 +53,7 @@ The newsletter is the interface: you work on the actual pages.
 * [Architecture](docs/ARCHITECTURE.md), [ADR 0001 — desktop framework](docs/adr/0001-desktop-framework.md) and
   [ADR 0002 — document editing canvas](docs/adr/0002-document-editing-canvas.md)
 * [Design system (Park UI)](docs/DESIGN_SYSTEM.md)
-* [Workspace screenshots](docs/screenshots/workspace/) (synthetic data; `tools/workspace_screenshots.py`)
+* [Screenshots](docs/screenshots/) — current interface and earlier reference versions (synthetic data)
 * [Building and releasing](docs/RELEASE.md)
 * [Bundled fonts and licences](assets/fonts/README.md)
 * [Legacy Q4 2026 build](legacy_q4/README.md)
