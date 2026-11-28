@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "workbook_name": "Stephanian Koinonia Quarterly Input",
+  "description": "Only Issue Details is mandatory. Optional content worksheets are assessed before generation.",
+  "required_sheets": ["Issue Details"],
+  "sheets": {
+    "Issue Details": {
+      "required": true,
+      "columns": ["Field", "Value"],
+      "required_fields": ["Year", "Quarter"],
+      "optional_fields": ["Volume"]
+    },
+    "Vicar's Message": {
+      "required": false,
+      "columns": ["Paragraph", "Closing", "Sign-off", "Date"],
+      "notes": "A supporting DOCX may also be uploaded and explicitly assigned to this section."
+    },
+    "Secretary's Desk": {
+      "required": false,
+      "columns": ["Category", "Name / Details", "Date", "Notes"],
+      "allowed_categories": ["Baptism", "Holy Matrimony", "Obituary"]
+    },
+    "Newborn Babies": {
+      "required": false,
+      "columns": ["Parents", "ER Number", "Prayer Group", "Date", "Announcement"]
+    },
+    "New Members": {
+      "required": false,
+      "columns": ["Prayer Group", "Head of Family", "ER Number", "Home Address", "Mobile", "Family Members"]
+    },
+    "Major Upcoming Events": {
+      "required": false,
+      "columns": ["Month", "Date", "Time", "Event", "Description"]
+    },
+    "Lectionary": {
+      "required": false,
+      "columns": ["Day", "Month", "Date", "Language", "Time", "Theme / Special Day", "1st Lesson", "2nd Lesson", "Epistle", "Worship Assistance", "Kiss of Peace", "Offertory", "Prayer"]
+    },
+    "Area Wise Prayer Meeting": {
+      "required": false,
+      "columns": ["Date", "Prayer Group", "Time", "Member Name", "ER Number", "Address"],
+      "notes": "Use one record per row. The importer may also accept the existing merged-date workbook format."
+    },
+    "Birthdays": {
+      "required": false,
+      "columns": ["Month", "Date", "Member Name", "ER Number"]
+    },
+    "Marriage Anniversaries": {
+      "required": false,
+      "columns": ["Month", "Date", "Names", "ER Number"]
+    }
+  }
+}
