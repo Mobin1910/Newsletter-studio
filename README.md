@@ -1,55 +1,61 @@
-# Stephanian Koinonia Newsletter Generator
+# Newsletter Studio — Stephanian Koinonia Newsletter Generator
 
-A local-first desktop application is being developed around the existing Koinonia PDF generation engine.
+An offline desktop application (Windows and macOS) that produces the quarterly
+*Stephanian Koinonia* parish newsletter in its established design. The
+administrator supplies one quarterly Excel workbook, any supporting documents,
+and the cover artwork; the application does the layout.
 
-## Product requirements
+* **No AI, no internet, no accounts.** Everything runs on the parish computer.
+* **The same publication.** Page geometry, typography, tables and section
+  bars follow the Apr–Jun / Oct–Dec 2026 issues. Text is never shrunk to fit:
+  long content flows onto more pages.
+* **Only what exists is printed.** Missing sections are flagged for review;
+  omitted sections leave no headings, empty tables or blank pages.
+* **Parish details are saved once** (identity, addresses, office bearers,
+  organisations, prayer groups, fellowships, payment and directory-app
+  details) and reused every quarter.
+* **Colour palettes rotate** without repeats; only accent colours change.
 
-- Installable Windows and macOS application.
-- Fully offline at runtime; no AI, API keys, cloud rendering, CDN fonts or remote services.
-- Administrator supplies one quarterly Excel workbook, supporting section documents where needed, and cover artwork.
-- The application generates the title, volume, quarter/month text and church seal around the uploaded artwork.
-- Missing sections are identified before generation. The administrator can provide the missing content or explicitly omit the section; omitted sections leave no empty pages or blank gaps.
-- Parish identity, addresses, contacts, leadership, organisations, prayer groups, fellowships, payment information and directory-app details are stored locally and reused until updated.
-- The existing Koinonia layout, typography, tables, margins, backgrounds and footer treatment remain the visual source of truth.
-- Approved accent palettes rotate without repeating within a cycle.
-
-## Existing Q4 regression generator
-
-The existing Q4 generator remains the visual regression baseline. Its sources and generated files are private and must not be committed.
-
-Place the local source files under `sources/` only when rebuilding the historical Q4 issue. Refer to the private handoff provided separately for the exact source list and corrections.
-
-The legacy build commands are:
+## Quick start (development)
 
 ```sh
-python3 extract_content.py
-python3 make_fonts.py
-python3 build.py
-python3 validate.py
+pip install -r requirements-dev.txt
+python -m app                      # start the application
+python -m app --self-test out      # generate and check a synthetic newsletter offline
+QT_QPA_PLATFORM=offscreen python -m unittest discover -s . -p "test_*.py" -t .
 ```
 
-This historical pipeline is still Q4-specific and requires its existing local sources and rendering dependencies. It is not yet the finished desktop application.
+Installers are built by CI for Windows (`.exe`) and macOS (`.dmg`); see
+[docs/RELEASE.md](docs/RELEASE.md), including the code-signing work still
+outstanding.
 
-## New reusable foundation
+## Using the application
 
-The new `app/`, `config/`, `tests/` and `docs/` directories contain the first UI-independent building blocks:
+1. **Parish Setup** (first launch): church identity and seal, addresses and
+   contacts, office bearers, organisations, prayer groups, fellowships, payment
+   details, Parish Directory App, and publication assets. In *Publication
+   assets*, import the design (typefaces and page background) from a previous
+   Koinonia PDF.
+2. **Create new newsletter**: choose the quarter; the volume is suggested.
+3. **Upload** the quarterly workbook (download the template from the
+   dashboard), supporting documents assigned to a section, and the cover artwork.
+4. **Check content** and **Review sections**: correct or enter content,
+   resolve conflicts between files, and omit what is missing.
+5. **Palette and cover**: accept the suggested unused palette or choose another
+   unused one; adjust the artwork's position on the live cover preview.
+6. **Generate**, **preview** every page, then **export** the PDF.
 
-- Quarter and volume metadata.
-- Dynamic section presence assessment and administrator omission decisions.
-- No-repeat theme selection with history committed only after successful generation.
-- Versioned local parish profile storage and onboarding checks.
-- Cover metadata assembled from the issue and saved parish profile.
-- Initial Excel workbook structure inspection.
-- Section catalogue and versioned workbook schema.
+## Documentation
 
-Run the standard-library test suite (openpyxl is required for the workbook inspector tests):
+* [Product specification](docs/PRODUCT_SPEC.md)
+* [Architecture](docs/ARCHITECTURE.md) and [ADR 0001 — desktop framework](docs/adr/0001-desktop-framework.md)
+* [Building and releasing](docs/RELEASE.md)
+* [Bundled fonts and licences](assets/fonts/README.md)
+* [Legacy Q4 2026 build](legacy_q4/README.md)
 
-```sh
-python3 -m unittest discover -s tests -v
-```
+## Privacy
 
-## Development status
-
-The domain foundation has started. The desktop shell, full workbook-to-content extraction, cover compositor, dynamic page assembly, local history integration, packaging and clean-machine offline verification remain to be implemented.
-
-See `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md` before extending the application.
+Parish member names, ER numbers, addresses, phone numbers, payment details,
+source files and generated newsletters are **never** committed. Tests and
+samples use fictional data only. Parish data lives in the per-user application
+data folder and in password-protected backups the administrator creates.
