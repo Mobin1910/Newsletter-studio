@@ -1,30 +1,55 @@
-# Stephanian Koinonia — Q4 2026 build
+# Stephanian Koinonia Newsletter Generator
 
-Builds `out/Stephania_Koinonia_Q4_2026_Draft.pdf` from the Apr–Jun 2026 issue
-(used as the visual template) plus the Q4 sources.
+A local-first desktop application is being developed around the existing Koinonia PDF generation engine.
 
-Place the source files in `sources/` (not committed — they contain parish
-member data):
+## Product requirements
 
-- `St Stephens MTC BLR - Koinonia Apr-Jun-2026.pdf` (template)
-- `Lectionary & Prayer Oct Nov and Dec 2026.xlsx`
-- `Vicar's Desk.docx`
-- `newborns.txt` — Newborn Babies announcements, one per line as sent by the church
-- `Newsletter Oct- Dec 2026.docx` (New Members table, Major Upcoming Events; red sections are ignored)
-- `A4 - 3.pdf` (cover)
-- `approved_corrections.json` (optional) — church-approved fixes:
-  `{"text": {"wrong": "right"}, "prayerMeetingTime": {"<date> | <GROUP>": "6:00PM"},`
-  `"lectionaryTime": {"31st December": "09:30 PM"}}`
-- `fonts/` — Noto Sans and Noto Sans Malayalam (Regular, Bold) from notofonts
+- Installable Windows and macOS application.
+- Fully offline at runtime; no AI, API keys, cloud rendering, CDN fonts or remote services.
+- Administrator supplies one quarterly Excel workbook, supporting section documents where needed, and cover artwork.
+- The application generates the title, volume, quarter/month text and church seal around the uploaded artwork.
+- Missing sections are identified before generation. The administrator can provide the missing content or explicitly omit the section; omitted sections leave no empty pages or blank gaps.
+- Parish identity, addresses, contacts, leadership, organisations, prayer groups, fellowships, payment information and directory-app details are stored locally and reused until updated.
+- The existing Koinonia layout, typography, tables, margins, backgrounds and footer treatment remain the visual source of truth.
+- Approved accent palettes rotate without repeating within a cycle.
 
-Then:
+## Existing Q4 regression generator
+
+The existing Q4 generator remains the visual regression baseline. Its sources and generated files are private and must not be committed.
+
+Place the local source files under `sources/` only when rebuilding the historical Q4 issue. Refer to the private handoff provided separately for the exact source list and corrections.
+
+The legacy build commands are:
 
 ```sh
-python3 extract_content.py   # -> build/content.json (Q4 data, verbatim)
-python3 make_fonts.py        # -> build/fonts (template fonts from the Apr-Jun PDF)
-python3 build.py             # -> out/Stephania_Koinonia_Q4_2026_Draft.pdf
-python3 validate.py          # content / layout checks, non-zero exit on failure
+python3 extract_content.py
+python3 make_fonts.py
+python3 build.py
+python3 validate.py
 ```
 
-Requires Python (pypdf, pdfplumber, openpyxl, python-docx, fonttools) and Node
-with Playwright's Chromium.
+This historical pipeline is still Q4-specific and requires its existing local sources and rendering dependencies. It is not yet the finished desktop application.
+
+## New reusable foundation
+
+The new `app/`, `config/`, `tests/` and `docs/` directories contain the first UI-independent building blocks:
+
+- Quarter and volume metadata.
+- Dynamic section presence assessment and administrator omission decisions.
+- No-repeat theme selection with history committed only after successful generation.
+- Versioned local parish profile storage and onboarding checks.
+- Cover metadata assembled from the issue and saved parish profile.
+- Initial Excel workbook structure inspection.
+- Section catalogue and versioned workbook schema.
+
+Run the standard-library test suite (openpyxl is required for the workbook inspector tests):
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+## Development status
+
+The domain foundation has started. The desktop shell, full workbook-to-content extraction, cover compositor, dynamic page assembly, local history integration, packaging and clean-machine offline verification remain to be implemented.
+
+See `docs/PRODUCT_SPEC.md` and `docs/ARCHITECTURE.md` before extending the application.
