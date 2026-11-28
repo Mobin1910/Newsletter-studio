@@ -107,13 +107,17 @@ def _ring_text(top: str, bottom: str) -> str:
             f"{e(bottom.upper())}</textPath></text></svg>")
 
 
-def cover_html(issue: IssueMetadata, profile: Mapping[str, Any], artwork: Path, crop: CoverCrop,
-               asset_path, font_css: str) -> str:
+def cover_parts(issue: IssueMetadata, profile: Mapping[str, Any], artwork: Path | None, crop: CoverCrop,
+                asset_path, font_css: str, editor: bool = False) -> tuple[str, str]:
+    """(stylesheet, page markup) of the cover. ``artwork`` may be None only in the editor."""
     ident = profile.get("identity", {})
     contacts = profile.get("contacts", {})
-    with Image.open(artwork) as im:
-        w, h = im.size
-    left, top, aw, ah = artwork_geometry(w, h, crop)
+    if artwork is not None:
+        with Image.open(artwork) as im:
+            w, h = im.size
+        left, top, aw, ah = artwork_geometry(w, h, crop)
+    else:
+        left, top, aw, ah = 0, 0, PAGE_W, PAGE_H
     seal = asset_path(ident.get("church_seal_asset", "")) if ident.get("church_seal_asset") else None
     phones = ", ".join(p for p in contacts.get("phone_numbers", []) if p)
     church = e(contacts.get("church_address", "")).replace("\n", "<br>")
@@ -143,9 +147,11 @@ html, body {{ margin: 0; padding: 0; }}
             justify-content: space-between; font-size: 8.8pt; }}
 """
     title = ident.get("publication_title") or "Stephanian Koinonia"
-    body = [f"<div class='page'><img class='art' src='{Path(artwork).resolve().as_uri()}'><div class='shade'></div>"]
+    art = (f"<img class='art'{" data-slot='cover'" if editor else ''} src='{Path(artwork).resolve().as_uri()}'>"
+           if artwork is not None else "")
+    body = [f"<div class='page'>{art}<div class='shade'></div>"]
     if seal:
-        body.append(f"<div class='seal'><img src='{seal.resolve().as_uri()}'>"
+        body.append(f"<div class='seal'><img{" data-slot='seal'" if editor else ''} src='{seal.resolve().as_uri()}'>"
                     f"{_ring_text(ident.get('seal_ring_top', ''), ident.get('seal_ring_bottom', ''))}</div>")
     body.append(f"<div class='vol'>{e(issue.cover_volume)}</div><div class='ttl'>{e(title.upper())}</div>"
                 f"<div class='per'>{e(issue.cover_period)}</div>")
@@ -159,4 +165,10 @@ html, body {{ margin: 0; padding: 0; }}
     if row:
         body.append(f"<div class='contact'>{row}</div>")
     body.append("</div>")
-    return f"<!doctype html><html><head><meta charset='utf-8'><style>{css}</style></head><body>{''.join(body)}</body></html>"
+    return css, "".join(body)
+
+
+def cover_html(issue: IssueMetadata, profile: Mapping[str, Any], artwork: Path, crop: CoverCrop,
+               asset_path, font_css: str) -> str:
+    css, body = cover_parts(issue, profile, artwork, crop, asset_path, font_css)
+    return f"<!doctype html><html><head><meta charset='utf-8'><style>{css}</style></head><body>{body}</body></html>"

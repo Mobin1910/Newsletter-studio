@@ -31,24 +31,28 @@ outstanding.
 
 ## Using the application
 
-1. **Parish Setup** (first launch): church identity and seal, addresses and
-   contacts, office bearers, organisations, prayer groups, fellowships, payment
-   details, Parish Directory App, and publication assets. In *Publication
-   assets*, import the design (typefaces and page background) from a previous
-   Koinonia PDF.
-2. **Create new newsletter**: choose the quarter; the volume is suggested.
-3. **Upload** the quarterly workbook (download the template from the
-   dashboard), supporting documents assigned to a section, and the cover artwork.
-4. **Check content** and **Review sections**: correct or enter content,
-   resolve conflicts between files, and omit what is missing.
-5. **Palette and cover**: accept the suggested unused palette or choose another
-   unused one; adjust the artwork's position on the live cover preview.
-6. **Generate**, **preview** every page, then **export** the PDF.
+The newsletter is the interface: you work on the actual pages.
+
+1. **Parish Setup** (first launch): church identity and seal, addresses and contacts, office bearers,
+   organisations, prayer groups, fellowships, payment details, Parish Directory App, and publication assets.
+   In *Publication assets*, import the design (typefaces and page background) from a previous Koinonia PDF.
+2. **New issue…**: choose the quarter; the volume is suggested. The workspace opens on the cover.
+3. **Sources**: import the quarterly workbook (the template is on the start page) and attach Word, PDF or
+   Excel files to the sections they belong to.
+4. **Review on the pages**: the list on the left shows every section in publication order with its status.
+   Click any text to correct it; use the row tools to add, move or remove entries; drop the cover picture,
+   the Vicar's photo or QR codes straight onto the page. Sections that need information appear where they
+   belong with *Enter content*, *Attach a document…* and *Leave out of this issue*.
+5. **Generate PDF**: inspect every page, then **Export**. Undo/Redo and the correction history cover every change.
+
+![Workspace](docs/screenshots/workspace/01-workspace.png)
 
 ## Documentation
 
 * [Product specification](docs/PRODUCT_SPEC.md)
-* [Architecture](docs/ARCHITECTURE.md) and [ADR 0001 — desktop framework](docs/adr/0001-desktop-framework.md)
+* [Architecture](docs/ARCHITECTURE.md), [ADR 0001 — desktop framework](docs/adr/0001-desktop-framework.md) and
+  [ADR 0002 — document editing canvas](docs/adr/0002-document-editing-canvas.md)
+* [Workspace screenshots](docs/screenshots/workspace/) (synthetic data; `tools/workspace_screenshots.py`)
 * [Building and releasing](docs/RELEASE.md)
 * [Bundled fonts and licences](assets/fonts/README.md)
 * [Legacy Q4 2026 build](legacy_q4/README.md)

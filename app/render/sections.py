@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from ..core import richtext
 from ..core.house_style import malayalam_display
 from ..core.issue_metadata import IssueMetadata
 
@@ -40,6 +41,19 @@ class RenderContext:
     tokens: Mapping[str, str]
     settings: Mapping[str, Any] = field(default_factory=dict)
     subsections: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    editor: bool = False  # editor mode adds field references; the print markup is unchanged without it
+
+    def fa(self, path: str, kind: str = "text") -> str:
+        """Attribute marking an element as one editable field (editor mode only)."""
+        return f" data-f='{e(path)}' data-k='{kind}'" if self.editor else ""
+
+    def ra(self, path: str) -> str:
+        """Attribute marking an element as one record (row, entry, service) (editor mode only)."""
+        return f" data-rec='{e(path)}'" if self.editor else ""
+
+    def sa(self, slot: str) -> str:
+        """Attribute marking a printed image as an upload slot (editor mode only)."""
+        return f" data-slot='{e(slot)}'" if self.editor else ""
 
     @property
     def parish_short(self) -> str:
@@ -105,23 +119,37 @@ def vicar_message(ctx: RenderContext, first: bool) -> str:
     v = ctx.content["vicar_message"]
     assets = ctx.profile.get("publication_assets", {})
     photo = ctx.asset_uri(assets.get("vicar_photo", ""))
+    rich = bool(v.get("rich"))
+    kind = "rich" if ctx.editor else "text"
+    align = v.get("align") or {}
+
+    def para(text: str, path: str, index: str) -> str:
+        body = richtext.render(text, display) if rich else e(display(text))
+        style = f" style='text-align:{align[index]}'" if align.get(index) in richtext.ALIGNMENTS[1:] else ""
+        if rich and richtext.is_list(text):
+            return f"<div class='vlist'{style}{ctx.fa(path, kind)}>{body}</div>"
+        return f"<p{style}{ctx.fa(path, kind)}>{body}</p>"
+
     parts = [title("VICAR’S MESSAGE"), "<div class='vicar'>"]
     if photo:
-        parts.append(f"<img class='photo' src='{photo}'><div class='lead'></div>")
-    parts += [f"<p>{e(display(p))}</p>" for p in v.get("paragraphs", []) if p.strip()]
+        parts.append(f"<img class='photo'{ctx.sa('vicar_photo')} src='{photo}'><div class='lead'></div>")
+    parts += [para(p, f"vicar_message/paragraphs/{i}", str(i))
+              for i, p in enumerate(v.get("paragraphs", [])) if p.strip()]
     if v.get("closing"):
-        parts.append(f"<p>{e(display(v['closing']))}</p>")
+        parts.append(para(v["closing"], "vicar_message/closing", "closing"))
     parts.append("</div>")
     signature = ctx.asset_uri(assets.get("vicar_signature", ""))
-    sign = (f"<img class='signimg' src='{signature}'>" if signature
-            else f"<div class='sign'>{e(v.get('sign_off', ''))}</div>" if v.get("sign_off") else "")
+    sign = (f"<img class='signimg'{ctx.sa('vicar_signature')} src='{signature}'>" if signature
+            else f"<div class='sign'{ctx.fa('vicar_message/sign_off')}>{e(v.get('sign_off', ''))}</div>"
+            if v.get("sign_off") else "")
     if sign or v.get("date"):
-        parts.append(f"<div class='signrow'><div>{ordinals(v.get('date', ''))}</div>{sign}</div>")
+        parts.append(f"<div class='signrow'><div{ctx.fa('vicar_message/date')}>{ordinals(v.get('date', ''))}</div>"
+                     f"{sign}</div>")
     return "".join(parts)
 
 
-def _announcement(name: str, rest: str) -> str:
-    return f"<p class='entry'><b>{e(display(name.upper()))}</b>{rest}</p>"
+def _announcement(name: str, rest: str, attrs: str = "") -> str:
+    return f"<p class='entry'{attrs}><b>{e(display(name.upper()))}</b>{rest}</p>"
 
 
 def secretary_desk(ctx: RenderContext, first: bool) -> str:
@@ -129,17 +157,19 @@ def secretary_desk(ctx: RenderContext, first: bool) -> str:
     subs = ctx.subsections.get("secretary_desk") or tuple(k for k in SUBSECTION_BARS if data.get(k))
     parts = [title("SECRETARY’S DESK")]
     for n, key in enumerate(subs):
-        records = [r for r in data.get(key, []) if any(str(v).strip() for k, v in r.items() if not k.startswith("_"))]
+        records = [(i, r) for i, r in enumerate(data.get(key, []))
+                   if any(str(v).strip() for k, v in r.items() if not k.startswith("_"))]
         if not records:
             continue
         parts.append(f"<div class='bar{' follow' if n else ''}'>{SUBSECTION_BARS[key]}</div>")
         line = standing(ctx, key)
         if line:
             parts.append(f"<div class='welcome'>{e(line)}</div>")
-        for r in records:
+        for i, r in records:
+            rec = ctx.ra(f"secretary_desk/{key}/{i}")
             if key == "obituary":
                 text = r.get("details") or ""
-                parts.append(f"<div class='obituary'>{('<b>' + e(display(r.get('name', ''))) + '</b><br>') if r.get('name') else ''}"
+                parts.append(f"<div class='obituary'{rec}>{('<b>' + e(display(r.get('name', ''))) + '</b><br>') if r.get('name') else ''}"
                              f"{ordinals(text)}</div>")
                 continue
             rest = ""
@@ -150,7 +180,7 @@ def secretary_desk(ctx: RenderContext, first: bool) -> str:
                 rest += f" {ref}"
             if r.get("date"):
                 rest += f" on {ordinals(r['date'])}"
-            parts.append(_announcement(r.get("name", ""), rest + ("." if rest and not rest.endswith(".") else "")))
+            parts.append(_announcement(r.get("name", ""), rest + ("." if rest and not rest.endswith(".") else ""), rec))
     return "".join(parts)
 
 
@@ -159,9 +189,10 @@ def newborn_babies(ctx: RenderContext, first: bool) -> str:
     line = standing(ctx, "newborn_babies")
     if line:
         parts.append(f"<div class='welcome'>{e(line)}</div>")
-    for r in ctx.content["newborn_babies"]:
+    for i, r in enumerate(ctx.content["newborn_babies"]):
+        rec = ctx.ra(f"newborn_babies/{i}")
         if r.get("announcement"):
-            parts.append(f"<p class='entry'>{ordinals(r['announcement'])}</p>")
+            parts.append(f"<p class='entry'{rec}>{ordinals(r['announcement'])}</p>")
             continue
         names = f"<b>{e(display(r.get('parent_1', '').upper()))}</b>"
         if r.get("parent_2"):
@@ -172,7 +203,7 @@ def newborn_babies(ctx: RenderContext, first: bool) -> str:
             text += f" blessed with a baby {e(r['child'])}"
         if r.get("date"):
             text += f" on {ordinals(r['date'])}"
-        parts.append(f"<p class='entry'>{names}{text}.</p>")
+        parts.append(f"<p class='entry'{rec}>{names}{text}.</p>")
     return "".join(parts)
 
 
@@ -186,15 +217,18 @@ def new_members(ctx: RenderContext, first: bool) -> str:
     if line:
         parts.append(f"<div class='welcome'>{e(line)}</div>")
     parts.append(f"<table class='nm'><colgroup>{cols}</colgroup><thead><tr>{head}</tr></thead><tbody>")
-    for r in ctx.content["new_members"]:
+    for i, r in enumerate(ctx.content["new_members"]):
+        f = f"new_members/{i}/"
         family = r.get("family_members", "")
         hof = (r.get("head_of_family") or "").strip()
         lines = family.split("\n")
         if lines and hof and re.sub(r"\W", "", lines[0]).lower() == re.sub(r"\W", "", hof).lower():
             family = "\n".join(lines[1:])  # the template lists the head of family only once
-        parts.append(f"<tr><td>{e(r.get('prayer_group', ''))}</td><td>{e(display(hof))}</td>"
-                     f"<td>{e(r.get('er_number', ''))}</td><td>{multiline(r.get('address', ''))}</td>"
-                     + (f"<td>{multiline(r.get('mobile', ''))}</td>" if mobile else "")
+        parts.append(f"<tr{ctx.ra(f'new_members/{i}')}><td{ctx.fa(f + 'prayer_group')}>{e(r.get('prayer_group', ''))}</td>"
+                     f"<td{ctx.fa(f + 'head_of_family')}>{e(display(hof))}</td>"
+                     f"<td{ctx.fa(f + 'er_number')}>{e(r.get('er_number', ''))}</td>"
+                     f"<td{ctx.fa(f + 'address', 'lines')}>{multiline(r.get('address', ''))}</td>"
+                     + (f"<td{ctx.fa(f + 'mobile', 'lines')}>{multiline(r.get('mobile', ''))}</td>" if mobile else "")
                      + f"<td>{multiline(family)}</td></tr>")
     parts.append("</tbody></table>")
     return "".join(parts)
@@ -204,22 +238,22 @@ def major_upcoming_events(ctx: RenderContext, first: bool) -> str:
     months = list(ctx.issue.months)
     heading = f"MAJOR UPCOMING EVENTS OF {months[0].upper()} – {months[-1].upper()} {ctx.issue.year}"
     by_month: dict[str, list] = {}
-    for r in ctx.content["major_upcoming_events"]:
-        by_month.setdefault(r.get("month") or "", []).append(r)
+    for i, r in enumerate(ctx.content["major_upcoming_events"]):
+        by_month.setdefault(r.get("month") or "", []).append((i, r))
     order = [m for m in months if m in by_month] + [m for m in by_month if m not in months]
     parts = [f"<div class='events'><div class='bar'>{e(heading)}</div>",
              "<table class='ev'><colgroup><col class='d'><col></colgroup>"]
     for month in order:
         if month:
             parts.append(f"<tr class='m'><td colspan='2'>{e(month.upper())}</td></tr>")
-        for r in by_month[month]:
+        for i, r in by_month[month]:
             date = r.get("date", "")
             if r.get("time"):
                 date += f" @ {r['time']}"
             event = r.get("event", "")
             if r.get("description"):
                 event += f" – {r['description']}"
-            parts.append(f"<tr><td>{multiline(date)}</td><td>{multiline(event)}</td></tr>")
+            parts.append(f"<tr{ctx.ra(f'major_upcoming_events/{i}')}><td>{multiline(date)}</td><td>{multiline(event)}</td></tr>")
     parts.append("</table></div>")
     return "".join(parts)
 
@@ -254,7 +288,8 @@ def lectionary(ctx: RenderContext, first: bool) -> str:
     parts = [title("LECTIONARY"), "<table class='lect'><colgroup><col class='l'><col></colgroup>"]
     month = None
     for n, it in enumerate(items):
-        parts.append("<tbody class='last'>" if n == len(items) - 1 else "<tbody>")
+        rec = ctx.ra(f"lectionary/{n}")
+        parts.append(f"<tbody class='last'{rec}>" if n == len(items) - 1 else f"<tbody{rec}>")
         if it.get("month") != month:
             month = it.get("month")
             parts.append(f"<tr class='month'><td colspan='2'>{e((month or '').upper())}</td></tr>")
@@ -263,20 +298,22 @@ def lectionary(ctx: RenderContext, first: bool) -> str:
                      f"{e((it.get('month') or '').upper())} {ctx.issue.year} AT {e(it.get('time', ''))}</td></tr>")
         service = it.get("service") or "Holy Qurbana"
         worship = f"{e(service)} ({e(it['language'])})" if it.get("language") else e(service)
+        lf = f"lectionary/{n}/"
         rows = [
             ("WORSHIP", worship),
             ("THEME", "<br>".join(multiline(p.strip()) for p in (it.get("theme") or "").split(";"))),
             ("1<sup>st</sup> LESSON", _lesson(it.get("first_lesson", ""))),
             ("2<sup>nd</sup> LESSON", _lesson(it.get("second_lesson", ""))),
-            ("EPISTLE", multiline(it.get("epistle", ""))),
-            ("WORSHIP ASSISTANCE", multiline(it.get("worship_assistance", ""))),
-            ("KISS OF PEACE", multiline(it.get("kiss_of_peace", ""))),
-            ("OFFERTORY", multiline(it.get("offertory", ""))),
-            ("PRAYER", multiline(it.get("prayer", ""))),
+            ("EPISTLE", multiline(it.get("epistle", "")), "epistle"),
+            ("WORSHIP ASSISTANCE", multiline(it.get("worship_assistance", "")), "worship_assistance"),
+            ("KISS OF PEACE", multiline(it.get("kiss_of_peace", "")), "kiss_of_peace"),
+            ("OFFERTORY", multiline(it.get("offertory", "")), "offertory"),
+            ("PRAYER", multiline(it.get("prayer", "")), "prayer"),
         ]
-        for i, (label, value) in enumerate(rows):
+        for i, (label, value, *key) in enumerate(rows):
             keep = " class='keep'" if i < 3 or i >= len(rows) - 3 else ""
-            parts.append(f"<tr{keep}><td class='k'>{label}</td><td>{value}</td></tr>")
+            cell = ctx.fa(lf + key[0], "lines") if key else ""
+            parts.append(f"<tr{keep}><td class='k'>{label}</td><td{cell}>{value}</td></tr>")
         parts.append("</tbody>")
     parts.append("</table>")
     return "".join(parts)
@@ -294,7 +331,7 @@ def area_wise_prayer_meetings(ctx: RenderContext, first: bool) -> str:
             span += 1
         for k in range(span):
             r = items[i + k]
-            parts.append("<tr>")
+            parts.append(f"<tr{ctx.ra(f'area_wise_prayer_meetings/{i + k}')}>")
             if k == 0:
                 rs = f" rowspan='{span}'" if span > 1 else ""
                 parts.append(f"<td{rs}>{e(r.get('date', ''))}</td>")
@@ -302,13 +339,14 @@ def area_wise_prayer_meetings(ctx: RenderContext, first: bool) -> str:
             if r.get("time"):
                 group += f"<br>({e(compact_time(r['time']))})"
             details = r.get("member_details")
+            cell = ctx.fa(f"area_wise_prayer_meetings/{i + k}/member_details", "lines") if details else ""
             if not details:
                 details = r.get("member_name", "")
                 if r.get("er_number"):
                     details += f" (ER {r['er_number']})"
                 if r.get("address"):
                     details += f" - {r['address']}" if details else r["address"]
-            parts.append(f"<td>{group}</td><td>{multiline(details)}</td></tr>")
+            parts.append(f"<td>{group}</td><td{cell}>{multiline(details)}</td></tr>")
         i += span
     parts.append("</tbody></table>")
     return "".join(parts)
@@ -318,21 +356,22 @@ def _calendar_tables(ctx: RenderContext, key: str, heading: str, name_field: str
                      first: bool) -> str:
     rows = ctx.content[key]
     by_month: dict[str, list] = {}
-    for r in rows:
-        by_month.setdefault(r.get("month", ""), []).append(r)
+    for i, r in enumerate(rows):
+        by_month.setdefault(r.get("month", ""), []).append((i, r))
     order = [m for m in calendar.month_name if m in by_month] + [m for m in by_month if m not in calendar.month_name]
     parts = [title(heading, follow=not first)]
     for month in order:
-        records = sorted(by_month[month], key=lambda r: int(re.match(r"\d+", r.get("date", "0") or "0").group(0)
-                                                            if re.match(r"\d+", r.get("date", "") or "") else 0))
+        records = sorted(by_month[month], key=lambda ir: int(re.match(r"\d+", ir[1].get("date", "0") or "0").group(0)
+                                                             if re.match(r"\d+", ir[1].get("date", "") or "") else 0))
         parts.append("<table class='cal'><colgroup><col class='n'><col><col class='e'></colgroup><thead>"
                      f"<tr class='mb'><td colspan='3'>{e(month.upper())}</td></tr>"
                      f"<tr><th class='num'>DATE</th><th>{e(name_header)}</th><th class='num'>ER NUMBER</th></tr>"
                      "</thead><tbody>")
-        for r in records:
+        for i, r in records:
             day = re.match(r"\d+", r.get("date", "") or "")
-            parts.append(f"<tr><td class='num'>{e(day.group(0) if day else r.get('date', ''))}</td>"
-                         f"<td>{e(display(r.get(name_field, '')))}</td><td class='num'>{e(r.get('er_number', ''))}</td></tr>")
+            parts.append(f"<tr{ctx.ra(f'{key}/{i}')}><td class='num'>{e(day.group(0) if day else r.get('date', ''))}</td>"
+                         f"<td{ctx.fa(f'{key}/{i}/{name_field}')}>{e(display(r.get(name_field, '')))}</td>"
+                         f"<td class='num'{ctx.fa(f'{key}/{i}/er_number')}>{e(r.get('er_number', ''))}</td></tr>")
         parts.append("</tbody></table>")
     return "".join(parts)
 
@@ -350,8 +389,9 @@ DIRECTORY_GROUPS = {"organisations": "ORGANISATIONS", "prayer_groups_directory":
                     "fellowships": "FELLOWSHIPS"}
 
 
-def _dir_row(label: str, name: str, phone: str) -> str:
-    return f"<tr><td>{multiline(label)}</td><td>{multiline(name)}</td><td>{multiline(phone)}</td></tr>"
+def _dir_row(label: str, name: str, phone: str, attrs: tuple[str, str, str, str] = ("", "", "", "")) -> str:
+    row, a1, a2, a3 = attrs
+    return f"<tr{row}><td{a1}>{multiline(label)}</td><td{a2}>{multiline(name)}</td><td{a3}>{multiline(phone)}</td></tr>"
 
 
 def directory(ctx: RenderContext, section_ids: list[str]) -> str:
@@ -367,22 +407,29 @@ def directory(ctx: RenderContext, section_ids: list[str]) -> str:
                                             f"Email: {c['official_email']}" if c.get("official_email") else "",
                                             c.get("website", "")] if x)
             parts.append(_dir_row(p.get("identity", {}).get("church_name") or "Church", details,
-                                  "\n".join(n for n in c.get("phone_numbers", []) if n)))
+                                  "\n".join(n for n in c.get("phone_numbers", []) if n), (ctx.ra("@contacts"), "", "", "")))
             if c.get("parsonage_address"):
-                parts.append(_dir_row("Parsonage", c["parsonage_address"], ""))
+                parts.append(_dir_row("Parsonage", c["parsonage_address"], "",
+                                      (ctx.ra("@contacts"), "", ctx.fa("@contacts/parsonage_address", "lines"), "")))
         elif sid == "office_bearers":
-            for r in p.get("leadership", {}).get("office_bearers", []):
+            for i, r in enumerate(p.get("leadership", {}).get("office_bearers", [])):
                 name = r.get("name", "") + (f"\nEmail: {r['email']}" if r.get("email") else "")
-                parts.append(_dir_row(r.get("role", ""), name, r.get("phones", "")))
+                f = f"@leadership/office_bearers/{i}"
+                parts.append(_dir_row(r.get("role", ""), name, r.get("phones", ""),
+                                      (ctx.ra(f), ctx.fa(f + "/role", "lines"), "", ctx.fa(f + "/phones", "lines"))))
         elif sid in DIRECTORY_GROUPS:
             key = {"prayer_groups_directory": "prayer_groups"}.get(sid, sid)
-            rows = [r for r in p.get(key, []) if r.get("name") or r.get("coordinator") or r.get("contact")]
+            rows = [(i, r) for i, r in enumerate(p.get(key, []))
+                    if r.get("name") or r.get("coordinator") or r.get("contact")]
             if not rows:
                 continue
-            parts.append(f"<tr class='grp'><td colspan='3'>{DIRECTORY_GROUPS[sid]}</td></tr>")
-            for r in rows:
+            anchor = f" data-anchor='{sid}'" if ctx.editor else ""
+            parts.append(f"<tr class='grp'{anchor}><td colspan='3'>{DIRECTORY_GROUPS[sid]}</td></tr>")
+            for i, r in rows:
                 person = r.get("coordinator") or r.get("contact") or ""
-                parts.append(_dir_row(r.get("name", ""), person, r.get("phone", "")))
+                f = f"@{key}/{i}"
+                parts.append(_dir_row(r.get("name", ""), person, r.get("phone", ""),
+                                      (ctx.ra(f), ctx.fa(f + "/name", "lines"), "", ctx.fa(f + "/phone", "lines"))))
     parts.append("</tbody></table>")
     return "".join(parts)
 
@@ -395,21 +442,21 @@ def giving_details(ctx: RenderContext, first: bool) -> str:
             ("A/c. No.", pay.get("account_number", "")), ("IFSC", pay.get("ifsc", "")), ("UPI ID", pay.get("upi_id", ""))]
     grid = "".join(f"<tr><td>{e(k)}</td><td>: {e(v)}</td></tr>" for k, v in rows if v)
     qr = ctx.asset_uri(pay.get("qr_asset", ""))
-    return (title("UPI ID AND QR CODE") + "<div class='give'><div class='text'>" + intro +
+    return (title("UPI ID AND QR CODE") + f"<div class='give'{ctx.ra('@payments')}><div class='text'>" + intro +
             (f"<table class='bank'><colgroup><col class='k'><col></colgroup>{grid}</table>" if grid else "") +
-            "</div>" + (f"<div class='qr'><img src='{qr}'></div>" if qr else "") + "</div>")
+            "</div>" + (f"<div class='qr'><img{ctx.sa('payment_qr')} src='{qr}'></div>" if qr else "") + "</div>")
 
 
 def parish_directory_app(ctx: RenderContext, first: bool) -> str:
     app = ctx.profile.get("directory_app", {})
-    parts = [title("PARISH DIRECTORY APP", follow=not first), "<div class='app'>"]
+    parts = [title("PARISH DIRECTORY APP", follow=not first), f"<div class='app'{ctx.ra('@directory_app')}>"]
     panel = ctx.asset_uri(app.get("panel_asset", ""))
     if panel:
-        parts.append(f"<img class='panel' src='{panel}'>")
+        parts.append(f"<img class='panel'{ctx.sa('app_panel')} src='{panel}'>")
     else:
         text = "".join(f"<p>{multiline(b)}</p>" for b in re.split(r"\n\s*\n", app.get("instructions", "")) if b.strip())
-        qrs = "".join(f"<div><img src='{uri}'>{e(q.get('label', ''))}</div>"
-                      for q in app.get("qr_assets", []) if (uri := ctx.asset_uri(q.get("asset", ""))))
+        qrs = "".join(f"<div><img{ctx.sa(f'app_qr/{i}')} src='{uri}'>{e(q.get('label', ''))}</div>"
+                      for i, q in enumerate(app.get("qr_assets", [])) if (uri := ctx.asset_uri(q.get("asset", ""))))
         links = "".join(f"<p>{e(l.get('label', ''))}: {e(l.get('url', ''))}</p>" for l in app.get("store_links", []) if l.get("url"))
         parts.append(f"<div class='cols'><div class='txt'>{text}{links}</div>"
                      + (f"<div class='qrs'>{qrs}</div>" if qrs else "") + "</div>")

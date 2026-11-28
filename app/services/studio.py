@@ -393,6 +393,32 @@ class Studio:
         self.store.save_issue(record)
         return len(changes)
 
+    def save_profile_part(self, issue_id: str | None, key: str, value: Any, note: str = "") -> int:
+        """Replace one top-level part of the parish profile (e.g. ``payments``) from the workspace.
+
+        The change is recorded in the open issue's audit trail as ``parish:<key>``.
+        """
+        profile = self.profile()
+        before = copy.deepcopy(profile.get(key))
+        profile[key] = copy.deepcopy(value)
+        changes = _diff(_clean(before), _clean(value))
+        if not changes:
+            return 0
+        self.save_profile(profile)
+        if issue_id:
+            record = self.issue(issue_id)
+            stamp = now_iso()
+            for path, old, new in changes:
+                record.setdefault("corrections", []).append(
+                    {"time": stamp, "section": f"parish:{key}", "field": path, "before": old, "after": new,
+                     "note": note or "Parish profile"})
+            self.store.save_issue(record)
+        return len(changes)
+
+    def mark_profile_reviewed(self, category: str) -> None:
+        from ..core.parish_profile import mark_reviewed
+        self.save_profile(mark_reviewed(self.profile(), category))
+
     def clear_section_content(self, issue_id: str, section: str) -> None:
         """Return a section to its uploaded source content (the audit trail is kept)."""
         record = self.issue(issue_id)

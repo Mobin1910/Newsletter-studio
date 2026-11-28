@@ -1,127 +1,161 @@
-"""Main window: dashboard, previous issues, and the issue workflow."""
+"""Main window: a quiet start page (issues) and the document workspace."""
 from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QHeaderView, QMainWindow, QMessageBox, QStackedWidget,
-                               QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QAbstractItemView)
+from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMainWindow,
+                               QMessageBox, QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                               QWidget)
 
+from ..services.studio import WorkflowError
 from ..version import APP_NAME, APP_VERSION
-from .common import button, heading, note, show_error
-from .issue_flow import IssueFlow
+from .common import show_error
 from .settings import OnboardingDialog, SettingsDialog
+from .workspace import NewIssueDialog, Workspace
+
+START_QSS = """
+QWidget#start { background: #f6f4f8; }
+QLabel#title { font-size: 22px; font-weight: 600; color: #2b2233; }
+QLabel#sub, QLabel#foot { color: #6b6473; }
+QLabel#warn { color: #8a5300; }
+QPushButton#primary { background: #7030A0; color: #fff; border: none; border-radius: 4px; padding: 7px 16px; font-weight: 600; }
+QPushButton#primary:hover { background: #5e2788; }
+QPushButton#plain { background: #fff; border: 1px solid #d9d0e2; border-radius: 4px; padding: 6px 12px; }
+QPushButton#plain:hover { border-color: #7030A0; }
+QTableWidget { background: #fff; border: 1px solid #e3dde8; gridline-color: #efeaf2; }
+QHeaderView::section { background: #faf8fb; border: none; border-bottom: 1px solid #e3dde8; padding: 5px; color: #4a4152; }
+"""
 
 
-class Dashboard(QWidget):
+class StartPage(QWidget):
+    """Create or open an issue. History, settings and the workbook template are secondary."""
+
     def __init__(self, window):
         super().__init__()
         self.window = window
-        self.layout_ = QVBoxLayout(self)
-        self.refresh()
+        self.setObjectName("start")
+        self.setStyleSheet(START_QSS)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(48, 36, 48, 20)
+        self.title = QLabel()
+        self.title.setObjectName("title")
+        self.sub = QLabel()
+        self.sub.setObjectName("sub")
+        outer.addWidget(self.title)
+        outer.addWidget(self.sub)
+        self.notice = QLabel()
+        self.notice.setObjectName("warn")
+        self.notice.setWordWrap(True)
+        outer.addWidget(self.notice)
+        row = QHBoxLayout()
+        self.continue_btn = QPushButton()
+        self.continue_btn.setObjectName("primary")
+        self.continue_btn.clicked.connect(self._continue)
+        self.new_btn = QPushButton("New issue…")
+        self.new_btn.setObjectName("plain")
+        self.new_btn.clicked.connect(window.new_issue)
+        row.addWidget(self.continue_btn)
+        row.addWidget(self.new_btn)
+        row.addStretch()
+        for text, slot in (("Parish profile", lambda: window.settings("Parish details")),
+                           ("Settings", lambda: window.settings("")),
+                           ("Excel template…", window.save_template)):
+            b = QPushButton(text)
+            b.setObjectName("plain")
+            b.clicked.connect(slot)
+            row.addWidget(b)
+        outer.addSpacing(10)
+        outer.addLayout(row)
+        outer.addSpacing(18)
+        outer.addWidget(QLabel("<b>Issues</b>"))
+        self.table = QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels(["Issue", "Volume", "Palette", "Status", "Pages", "Latest export"])
+        self.table.verticalHeader().hide()
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.doubleClicked.connect(lambda *_: self._open_selected())
+        outer.addWidget(self.table, 1)
+        row2 = QHBoxLayout()
+        open_btn = QPushButton("Open issue")
+        open_btn.setObjectName("plain")
+        open_btn.clicked.connect(self._open_selected)
+        pdf_btn = QPushButton("Open exported PDF")
+        pdf_btn.setObjectName("plain")
+        pdf_btn.clicked.connect(self._open_pdf)
+        row2.addWidget(open_btn)
+        row2.addWidget(pdf_btn)
+        row2.addStretch()
+        outer.addLayout(row2)
+        self.foot = QLabel()
+        self.foot.setObjectName("foot")
+        self.foot.setWordWrap(True)
+        outer.addWidget(self.foot)
 
     def refresh(self) -> None:
-        from .common import clear_layout
-        clear_layout(self.layout_)
         studio = self.window.studio
         profile = studio.profile()
-        title = profile["identity"].get("publication_title") or "Stephanian Koinonia"
-        self.layout_.addWidget(heading(title))
-        church = profile["identity"].get("church_name")
-        self.layout_.addWidget(note((church + " • " if church else "") + "Newsletter Generator"))
+        ident = profile.get("identity", {})
+        self.title.setText(ident.get("publication_title") or "Stephanian Koinonia")
+        self.sub.setText((ident.get("church_name") + " · " if ident.get("church_name") else "") + "Newsletter Studio")
+        notes = []
         if studio.needs_onboarding():
-            self.layout_.addWidget(note("Parish Setup is not finished yet.", "warn"))
-            self.layout_.addWidget(button("Continue Parish Setup", self.window.onboarding, primary=True),
-                                   0, Qt.AlignmentFlag.AlignLeft)
-        reminders = studio.review_reminders() if not studio.needs_onboarding() else []
-        if reminders:
-            self.layout_.addWidget(note("Please review in Parish Settings: " + " ".join(reminders), "warn"))
-        grid = QHBoxLayout()
-        for text, slot in (("Create new newsletter\nStart the next quarterly issue", self.window.new_issue),
-                           ("Previous issues\nOpen, check or regenerate earlier issues", self.window.show_history),
-                           ("Parish settings\nChurch details, directory, palettes, backup", self.window.settings),
-                           ("Excel template\nDownload the standard quarterly workbook", self.window.save_template)):
-            b = button(text, slot, name="big")
-            b.setMinimumHeight(90)
-            grid.addWidget(b)
-        self.layout_.addLayout(grid)
-        issues = studio.history()
-        if issues:
-            latest = issues[0]
-            theme = (latest.get("theme") or {}).get("id")
-            self.layout_.addWidget(note(f"Latest issue: {latest['issue_id']} • Vol. {latest['volume']} • "
-                                        f"{latest.get('status')}" + (f" • {studio.palettes[theme].name}" if theme else "")))
-        self.layout_.addStretch()
-        self.layout_.addWidget(note(f"{APP_NAME} • version {APP_VERSION} • works offline; parish data stays on "
-                                    f"this computer ({studio.store.root})"))
-
-
-class HistoryPage(QWidget):
-    def __init__(self, window):
-        super().__init__()
-        self.window = window
-        layout = QVBoxLayout(self)
-        top = QHBoxLayout()
-        top.addWidget(button("◀ Dashboard", window.show_dashboard))
-        top.addWidget(heading("Previous issues"), 1)
-        layout.addLayout(top)
-        self.table = QTableWidget(0, 7)
-        self.table.setHorizontalHeaderLabels(["Issue", "Quarter", "Volume", "Palette", "Status", "Pages",
-                                              "Latest export"])
-        self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        layout.addWidget(self.table, 1)
-        row = QHBoxLayout()
-        row.addWidget(button("Open exported PDF", self._open_pdf))
-        row.addWidget(button("Reopen issue data", lambda: self._reopen(1)))
-        row.addWidget(button("Regenerate", lambda: self._reopen(5), primary=True))
-        row.addStretch()
-        layout.addLayout(row)
-        layout.addWidget(note("Regenerating keeps the issue's volume number, palette, omissions and corrections. "
-                              "Earlier exported PDFs are never replaced without your confirmation."))
-
-    def refresh(self) -> None:
-        issues = self.window.studio.history()
-        self.issues = issues
-        self.table.setRowCount(len(issues))
-        for r, issue in enumerate(issues):
+            notes.append("Parish Setup is not finished yet.")
+        else:
+            notes += studio.review_reminders()
+        self.notice.setText(("Please review in the Parish profile: " if not studio.needs_onboarding() and notes else "")
+                            + " ".join(notes))
+        self.notice.setVisible(bool(notes))
+        self.issues = studio.history()
+        drafts = [i for i in self.issues if i.get("status") not in ("historical",)]
+        self.latest = drafts[0] if drafts else None
+        self.continue_btn.setVisible(self.latest is not None)
+        if self.latest:
+            self.continue_btn.setText(f"Continue {self.latest['issue_id']}")
+        self.table.setRowCount(len(self.issues))
+        for r, issue in enumerate(self.issues):
             theme = (issue.get("theme") or {}).get("id")
             exports = issue.get("exports", [])
-            values = (issue["issue_id"], f"Q{issue['quarter']} {issue['year']}", str(issue["volume"]),
-                      self.window.studio.palettes[theme].name if theme in self.window.studio.palettes else "—",
-                      issue.get("status", ""), str(exports[-1]["pages"]) if exports else "",
-                      exports[-1]["path"] if exports else issue.get("note", ""))
+            values = (f"{issue['issue_id']}", str(issue["volume"]),
+                      studio.palettes[theme].name if theme in studio.palettes else "—", issue.get("status", ""),
+                      str(exports[-1]["pages"]) if exports else "", exports[-1]["path"] if exports else issue.get("note", ""))
             for c, value in enumerate(values):
                 self.table.setItem(r, c, QTableWidgetItem(value))
         self.table.resizeColumnsToContents()
-        self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
+        self.foot.setText(f"{APP_NAME} {APP_VERSION} · works offline · parish data stays on this computer "
+                          f"({studio.store.root})")
+
+    def _continue(self) -> None:
+        if self.latest:
+            self.window.open_issue(self.latest["issue_id"])
 
     def _selected(self):
         row = self.table.currentRow()
         return self.issues[row] if 0 <= row < len(self.issues) else None
 
-    def _open_pdf(self) -> None:
-        issue = self._selected()
-        if not issue or not issue.get("exports"):
-            show_error(self, "Previous issues", "This issue has no exported PDF recorded in this application.")
-            return
-        path = Path(issue["exports"][-1]["path"])
-        if not path.exists():
-            show_error(self, "Previous issues", f"The file is no longer at {path}.")
-            return
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
-
-    def _reopen(self, step: int) -> None:
+    def _open_selected(self) -> None:
         issue = self._selected()
         if not issue:
             return
         if issue.get("status") == "historical":
-            show_error(self, "Previous issues", "This issue was produced before the application and has no "
-                                                "stored content to reopen.")
+            show_error(self, "Issues", "This issue was produced before the application and has no stored content "
+                                       "to open.")
             return
-        self.window.open_issue(issue["issue_id"], step)
+        self.window.open_issue(issue["issue_id"])
+
+    def _open_pdf(self) -> None:
+        issue = self._selected()
+        if not issue or not issue.get("exports"):
+            show_error(self, "Issues", "This issue has no exported PDF recorded in this application.")
+            return
+        path = Path(issue["exports"][-1]["path"])
+        if not path.exists():
+            show_error(self, "Issues", f"The file is no longer at {path}.")
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
 
 class MainWindow(QMainWindow):
@@ -129,43 +163,49 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.studio = studio
         self.setWindowTitle(APP_NAME)
-        self.resize(1280, 840)
+        self.resize(1400, 900)
         self.stack = QStackedWidget()
-        self.dashboard = Dashboard(self)
-        self.history_page = HistoryPage(self)
-        self.flow = IssueFlow(studio, self.settings)
-        self.flow.back_to_dashboard.connect(self.show_dashboard)
-        for page in (self.dashboard, self.history_page, self.flow):
-            self.stack.addWidget(page)
+        self.start = StartPage(self)
+        self.workspace = Workspace(studio)
+        self.workspace.home_requested.connect(self.show_dashboard)
+        self.workspace.open_settings.connect(self.settings)
+        self.stack.addWidget(self.start)
+        self.stack.addWidget(self.workspace)
         self.setCentralWidget(self.stack)
 
     def show_dashboard(self) -> None:
-        self.dashboard.refresh()
-        self.stack.setCurrentWidget(self.dashboard)
-
-    def show_history(self) -> None:
-        self.history_page.refresh()
-        self.stack.setCurrentWidget(self.history_page)
+        self.start.refresh()
+        self.stack.setCurrentWidget(self.start)
 
     def new_issue(self) -> None:
         if self.studio.needs_onboarding():
             QMessageBox.information(self, "Parish Setup", "Please finish Parish Setup first.")
             self.onboarding()
             return
-        self.flow.new_issue()
-        self.stack.setCurrentWidget(self.flow)
+        dialog = NewIssueDialog(self.studio, self)
+        if dialog.exec():
+            try:
+                issue_id = dialog.create()
+            except WorkflowError as exc:
+                show_error(self, "New issue", exc)
+                return
+            self.open_issue(issue_id)
 
-    def open_issue(self, issue_id: str, step: int = 1) -> None:
-        self.stack.setCurrentWidget(self.flow)
-        self.flow.open_issue(issue_id, step)
+    def open_issue(self, issue_id: str) -> None:
+        self.workspace.open_issue(issue_id)
+        self.stack.setCurrentWidget(self.workspace)
+        self.setWindowTitle(f"{issue_id} — {APP_NAME}")
 
     def onboarding(self) -> None:
         OnboardingDialog(self.studio, self).exec()
-        self.dashboard.refresh()
+        self.start.refresh()
 
-    def settings(self) -> None:
-        SettingsDialog(self.studio, self).exec()
-        self.dashboard.refresh()
+    def settings(self, tab: str = "") -> None:
+        SettingsDialog(self.studio, self, tab).exec()
+        if self.stack.currentWidget() is self.workspace and self.workspace.issue_id:
+            self.workspace.refresh_all()
+        else:
+            self.start.refresh()
 
     def save_template(self) -> None:
         path, _ = QFileDialog.getSaveFileName(self, "Save workbook template", "Koinonia_Quarterly_Template.xlsx",

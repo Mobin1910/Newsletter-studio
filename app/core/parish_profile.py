@@ -34,14 +34,15 @@ LIST_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
 # How long information is trusted before Settings asks the administrator to review it.
 # None = retain until changed. Nothing is ever deleted or hidden automatically.
 REVIEW_POLICY_MONTHS: dict[str, int | None] = {
-    "identity": None, "contacts": None, "directory_app": None, "publication_assets": None,
+    "identity": None, "contacts": None, "publication_assets": None,
     "office_bearers": 12, "organisations": 12, "prayer_groups": 12, "fellowships": 12,
-    "payments": 6,
+    "payments": 6, "directory_app": 12, "vicar_assets": 12,
 }
 
 REVIEW_LABELS = {
     "office_bearers": "Office bearers", "organisations": "Organisations", "prayer_groups": "Prayer groups",
     "fellowships": "Fellowships", "payments": "UPI and bank details",
+    "directory_app": "Parish Directory App", "vicar_assets": "Vicar's photo and signature",
 }
 
 

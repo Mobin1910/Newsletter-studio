@@ -78,13 +78,11 @@ def _html(css: str, body: str) -> str:
     return f"<!doctype html><html><head><meta charset='utf-8'><style>{css}</style></head><body>{body}</body></html>"
 
 
-def body_html(request: GenerationRequest, css: str) -> str:
-    ctx = S.RenderContext(request.issue, request.content, request.profile, request.asset_path, request.tokens,
-                          request.settings, {r.section_id: r.subsections for r in request.sections})
-    catalog = {c["id"]: c for c in request.catalog}
-    included = [r.section_id for r in request.sections]
+def section_blocks(ctx: S.RenderContext, included: Sequence[str],
+                   catalog: Mapping[str, Mapping[str, Any]]) -> list[tuple[str, bool, str]]:
+    """(section id, starts a new page, markup) for the included sections in catalogue order."""
     order = sorted(included, key=lambda sid: int(catalog[sid].get("order", 0)))
-    blocks: list[str] = []
+    blocks: list[tuple[str, bool, str]] = []
     previous = None
     i = 0
     while i < len(order):
@@ -103,7 +101,18 @@ def body_html(request: GenerationRequest, css: str) -> str:
             markup = S.BUILDERS[sid](ctx, starts_page)
             previous = sid
             i += 1
-        cls = "sec newpage" if starts_page and blocks else "sec"
+        blocks.append((sid, starts_page, markup))
+    return blocks
+
+
+def body_html(request: GenerationRequest, css: str) -> str:
+    ctx = S.RenderContext(request.issue, request.content, request.profile, request.asset_path, request.tokens,
+                          request.settings, {r.section_id: r.subsections for r in request.sections})
+    catalog = {c["id"]: c for c in request.catalog}
+    blocks = []
+    for n, (sid, starts_page, markup) in enumerate(
+            section_blocks(ctx, [r.section_id for r in request.sections], catalog)):
+        cls = "sec newpage" if starts_page and n else "sec"
         blocks.append(f"<div class='{cls}' data-section='{html.escape(sid)}'>{markup}</div>")
     return _html(css, "".join(blocks))
 

@@ -8,7 +8,7 @@ ROOT = Path(SPECPATH).parent
 NAME = "StephanianKoinonia"
 
 datas = [(str(ROOT / "config"), "config"), (str(ROOT / "assets"), "assets"), (str(ROOT / "samples"), "samples")]
-hidden = ["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtPdf", "PySide6.QtPdfWidgets",
+hidden = ["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebChannel", "PySide6.QtPdf", "PySide6.QtPdfWidgets",
           "openpyxl.cell._writer", "docx", "pypdf", "fontTools.ttLib", "cryptography.hazmat.primitives.kdf.scrypt"]
 # Qt modules the application never uses (keeps the installer smaller).
 excludes = ["PySide6.Qt3DCore", "PySide6.Qt3DRender", "PySide6.Qt3DExtras", "PySide6.Qt3DInput", "PySide6.Qt3DLogic",

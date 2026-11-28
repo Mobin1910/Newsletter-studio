@@ -152,6 +152,9 @@ table.bank col.k {{ width: 108pt; }}
                  box-shadow: 3pt 3pt 6pt rgba(0,0,0,0.45); object-fit: cover; }}
 .vicar .lead {{ height: 18.25pt; }}
 .vicar p {{ margin: 0 0 18.25pt; }}
+.vicar .vlist {{ margin: 0 0 18.25pt; }}
+.vicar .vlist ul, .vicar .vlist ol {{ margin: 0; padding-left: 24pt; }}
+.vicar a {{ color: inherit; }}
 .signrow {{ display: flex; justify-content: space-between; align-items: baseline; margin-top: 4pt; }}
 .sign {{ font-family: 'KSign', 'KFallback'; font-size: 48pt; line-height: 56pt; color: {P}; }}
 .signimg {{ height: 56pt; }}

@@ -130,9 +130,17 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(self._storage(), "Storage")
         layout = QVBoxLayout(self)
         layout.addWidget(self.tabs)
+        start_tab, _, section = start_tab.partition(":")
         names = [self.tabs.tabText(i) for i in range(self.tabs.count())]
         if start_tab in names:
             self.tabs.setCurrentIndex(names.index(start_tab))
+        inner = {"contact_details": "Addresses and contacts", "office_bearers": "Office bearers",
+                 "organisations": "Organisations", "prayer_groups_directory": "Prayer groups",
+                 "fellowships": "Fellowships", "giving_details": "Payment and giving",
+                 "parish_directory_app": "Parish Directory App"}.get(section)
+        tabs = [self.editor.tabText(i) for i in range(self.editor.count())]
+        if inner in tabs:
+            self.editor.setCurrentIndex(tabs.index(inner))
 
     @staticmethod
     def _scroll(widget: QWidget) -> QScrollArea:

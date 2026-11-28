@@ -28,9 +28,17 @@ app/
     engine           generate_newsletter(): compose, print, backgrounds, numbering, checks
     printer / print_worker  QtWebEngine printing in a separate, network-blocked process
     checks           built-in PDF checks (numbering, glyphs, sections, sizes)
+  core/richtext      allowlisted rich text for the Vicar's Message (no fonts/colours/styles)
+  editor/
+    model            EditorSession: validated intents -> audited saves; undo/redo; upload slots; drafts
+    document         the issue rendered in editor mode: placeholders, slot trays, statuses
   services/studio.py the administrator workflow (used by the UI and the self-test)
   storage/           app_store (local data, managed assets, history), backup (AES-GCM)
-  ui/                PySide6 screens
+  ui/
+    main_window      start page (issues) and the workspace
+    workspace        toolbar, section list, source tray, generate/export
+    canvas           QWebEngineView + WebChannel bridge; offline interceptor; no navigation
+assets/editor/       canvas page script (editor.js), pagination (paginate.js), editor-only styles
 config/              section catalogue, workbook schema, palettes, rotation
 assets/fonts/        open-licence fonts (OFL)
 samples/             standard workbook template + synthetic sample
@@ -56,6 +64,16 @@ packaging/           PyInstaller spec, Windows installer, macOS DMG script
 7. `export_preview` — copies the checked preview to the chosen file (never
    overwriting without confirmation) and **only then** records the palette in
    history. Regeneration reuses the issue's palette and volume.
+
+## The workspace canvas
+
+The canvas shows the issue rendered by the same section builders and stylesheet as the PDF, in *editor
+mode* (`RenderContext.editor=True`), which only adds `data-*` field references and editor-only elements.
+`paginate.js` flows the sections into A4 sheets using the stylesheet's own break rules, after fonts and
+images have loaded and always at 100% (zoom scales the finished sheets), so the canvas pages match the PDF.
+The page sends intents over Qt WebChannel; `EditorSession` validates them and saves through `Studio`
+(`save_section_content`, `save_profile_part`, `set_cover`), and the canvas is re-rendered. See
+[ADR 0002](adr/0002-document-editing-canvas.md).
 
 ## Local data
 
