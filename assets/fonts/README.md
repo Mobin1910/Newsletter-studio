@@ -8,6 +8,7 @@
 | Great Vibes | Fallback for the Vicar's signature line (Rastanty Cortez) | OFL-greatvibes.txt |
 | Cinzel | Cover title | OFL-cinzel.txt |
 | Poppins | Cover text | OFL-Poppins.txt |
+| Geist, Geist Mono (`ui/`) | Application interface only — never printed | ui/OFL-Geist.txt |
 
 The Koinonia template itself uses Aptos, Agency FB, Daytona, Candara and
 Rastanty Cortez. Those are not open-licence fonts, so they are **not** bundled.

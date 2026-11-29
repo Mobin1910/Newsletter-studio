@@ -1,0 +1,198 @@
+/* Workspace canvas: sheets and editor-only controls. Never part of the print stylesheet.
+ * Editor controls follow the application's Park UI-based design system; the tokens
+ * (--ed-*) are injected from app/ui/theme.py so the canvas and the native chrome match. */
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-Medium.ttf'); font-weight: 500; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-SemiBold.ttf'); font-weight: 600; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-Bold.ttf'); font-weight: 700; }
+:root { --ed-ease: cubic-bezier(0.22, 1, 0.36, 1); --z-tray: 5; --z-rowtools: 40; --z-slotbar: 45; --z-fmt: 50;
+        --z-pop: 60; --z-toast: 80; }
+html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
+#zoomwrap { margin: 0 auto; }
+#pages { width: calc(595.32pt + 64px); padding: 36px 0 80px; display: flex; flex-direction: column;
+         align-items: center; gap: 36px; transform-origin: 0 0; }
+#body-pages { display: contents; }
+/* off-screen staging: new pages are laid out here, then swapped in whole */
+#stage-wrap { position: fixed; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.pages-stage { width: calc(595.32pt + 64px); display: flex; flex-direction: column; align-items: center; gap: 36px; }
+#flow { position: absolute; left: -30000px; top: 0; width: 523.44pt; visibility: hidden; }
+
+.sheet { position: relative; flex: none; width: 595.32pt; height: 841.92pt; background: #fff; overflow: hidden;
+         box-shadow: var(--ed-page-shadow); }
+.sheet-bg { position: absolute; pointer-events: none; }
+.page-body { position: absolute; left: 36pt; top: 48.8pt; width: 523.44pt; height: 728.16pt; }
+.sheet-footer { position: absolute; right: 37pt; top: 785.5pt; font-family: 'KFooter', 'KFallback'; font-size: 9pt;
+                line-height: 9pt; letter-spacing: .97pt; color: #000; }
+.cover-sheet { cursor: grab; }
+.cover-sheet .page.ed-dragging { cursor: grabbing; }
+.sec { position: relative; }
+.cont { margin-top: 0 !important; padding-top: 0 !important; }
+.split-head { margin-bottom: 0 !important; text-align-last: justify; }
+.split-tail { margin-top: 0 !important; }
+.ed-flash { animation: edflash 1.4s ease-out; }
+@keyframes edflash { 0% { box-shadow: 0 0 0 3px var(--ed-accent-a6); } 100% { box-shadow: 0 0 0 3px transparent; } }
+
+/* Editor UI type (Park UI text style sm / xs; never the newsletter's typefaces) */
+.ed-only, .ed-only button, .ed-only input, .ed-only textarea, #ed-fmt, #ed-rowtools, #ed-slotbar, #ed-pop, #ed-toast {
+  font-family: 'EdUI', system-ui, sans-serif; font-size: 13px; line-height: 20px;
+  letter-spacing: 0; font-weight: 400; font-style: normal; text-align: left; color: var(--ed-fg); }
+
+/* Button (Park UI recipe): outline by default, solid for the primary action; size 2xs/xs */
+.ed-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; box-sizing: border-box;
+          border: 1px solid var(--ed-border-outline); background: var(--ed-surface); border-radius: var(--ed-r2);
+          cursor: pointer; color: var(--ed-fg); font-weight: 600; white-space: nowrap;
+          transition: background-color .12s, border-color .12s, box-shadow .12s; }
+.ed-btn:hover { background: var(--ed-surface-hover); border-color: var(--ed-border-hover); }
+.ed-btn:active { background: var(--ed-surface-active); }
+.ed-btn:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 2px; }
+.ed-btn.ed-primary { background: var(--ed-accent); border-color: var(--ed-accent); color: #fff; }
+.ed-btn.ed-primary:hover { background: var(--ed-accent-hover); border-color: var(--ed-accent-hover); }
+.ed-btn.ed-drop, .ed-drop { outline: 2px solid var(--ed-accent) !important; outline-offset: 2px; }
+
+/* Editable fields and records */
+#pages [data-f] { cursor: text; }
+#pages [data-f]:hover { outline: 1px dashed var(--ed-accent-border); outline-offset: 2px; }
+#pages [data-rec]:hover { background-color: var(--ed-accent-a3); cursor: pointer; }
+#pages .ed-editing { outline: 1px solid var(--ed-accent-border) !important; outline-offset: 4px; border-radius: 1px;
+                     box-shadow: 0 0 0 4px var(--ed-accent-a3); cursor: text; }
+#pages .ed-editing::selection, #pages .ed-editing *::selection { background: var(--ed-selection); color: inherit; }
+#pages img[data-slot] { cursor: pointer; transition: outline-color var(--ed-fast) var(--ed-ease); }
+#pages img[data-slot]:hover { outline: 1px solid var(--ed-accent-border); outline-offset: 3px; }
+#pages img.ed-has-warning { outline: 1px dashed var(--ed-warning); outline-offset: 3px; }
+#pages img.ed-selected { outline: 2px solid var(--ed-accent) !important; outline-offset: 3px;
+                         box-shadow: 0 0 0 6px var(--ed-accent-a3); }
+
+/* Section tray: zero height, sits in the top margin, visible on hover */
+.ed-tray { position: absolute; right: 0; top: -36px; display: flex; gap: 6px; align-items: center; z-index: var(--z-tray);
+           opacity: 0; transition: opacity .12s; white-space: nowrap; }
+.sec:hover > .ed-tray, .ed-tray:hover, .ed-force > .ed-tray { opacity: 1; }
+/* lifecycle as a Park UI badge (outline, size md) */
+.ed-life { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--ed-r2);
+           border: 1px solid var(--ed-border-outline); background: var(--ed-surface); color: var(--ed-fg-muted);
+           font-size: 12px; font-weight: 500; }
+.ed-life-annual::before { content: "↻\00a0"; }
+.ed-life-quarterly::before { content: "◷\00a0"; }
+.ed-life-permanent::before { content: "◆\00a0"; font-size: 9px; }
+
+/* Placeholders for sections that still need information (a Park UI card; never printed) */
+.ed-ph { margin: 10pt 0 14pt; border: 1px dashed var(--ed-accent-border); border-radius: var(--ed-r3); padding: 16px;
+         background: var(--ed-surface); box-shadow: var(--ed-shadow-sm); }
+.ed-ph-sub { margin-top: 18pt; }
+.ed-ph-title { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--ed-fg); }
+.ed-ph p { margin: 2px 0 6px; color: var(--ed-fg); }
+.ed-ph .ed-muted { color: var(--ed-fg-muted); }
+.ed-ph .ed-err { color: var(--ed-error); }
+.ed-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* status as a Park UI badge (subtle) */
+/* status as quiet text led by a small dot: colour marks the state, never fills a pill */
+.ed-ph-status { display: inline-flex; align-items: center; gap: 7px; margin: 2px 0 8px;
+                font-size: 12px; font-weight: 500; color: var(--ed-fg-muted); }
+.ed-ph-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ed-st-missing::before { background: var(--ed-error); }
+.ed-st-partial::before, .ed-st-review::before { background: var(--ed-warning); }
+.ed-st-ready::before { background: var(--ed-success); }
+.ed-st-excluded::before { background: var(--ed-fg-subtle, #a19ea8); }
+
+/* Cover */
+.ed-empty-cover { background: #16142a !important; }
+.ed-cover-drop { position: absolute; left: 60pt; right: 60pt; top: 170pt; height: 300pt; border: 2px dashed rgba(255,255,255,.5);
+                 border-radius: var(--ed-r3); display: flex; align-items: center; justify-content: center; text-align: center;
+                 transition: background-color .12s, border-color .12s; }
+.ed-cover-drop.ed-drop { background: rgba(142, 78, 198, .28); border-color: #fff; }
+.ed-cover-drop-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ed-cover-drop-inner b { font-size: 20px; line-height: 30px; font-weight: 600; color: #fff; }
+.ed-cover-drop-inner span { color: #fff; font-size: 14px; }
+.ed-cover-drop-inner small { color: rgba(255,255,255,.72); max-width: 260px; text-align: center; font-size: 12px; line-height: 18px; }
+.ed-cover-tools { position: absolute; left: 12pt; right: 12pt; top: 486pt; display: flex; gap: 8px; align-items: center;
+                  background: var(--ed-surface); border-radius: var(--ed-r3); padding: 6px 8px; box-shadow: var(--ed-shadow-lg);
+                  opacity: 0; transition: opacity .12s; }
+.cover-sheet:hover .ed-cover-tools, .ed-force .ed-cover-tools { opacity: 1; }
+.ed-cover-tools .ed-hint { color: var(--ed-fg-muted); flex: 1; padding-left: 4px; }
+.ed-cover-tools label { display: inline-flex; align-items: center; gap: 8px; color: var(--ed-fg-muted); font-weight: 500; }
+.ed-cover-tools input[type=range] { width: 120px; accent-color: var(--ed-accent); }
+.ed-cover-tools .ed-btn svg { width: 14px; height: 14px; fill: currentColor; }
+/* a warning about the artwork sits with the artwork's own tools, above them */
+.ed-cover-warn { position: absolute; left: 12pt; right: 12pt; bottom: calc(841.89pt - 486pt + 8px); padding: 8px 12px;
+                 display: flex; gap: 8px; align-items: flex-start;
+                 background: var(--ed-warning-bg); color: var(--ed-warning); border: 1px solid var(--ed-warning-border);
+                 border-radius: var(--ed-r3); }
+.ed-cover-warn svg { width: 16px; height: 16px; flex: none; fill: currentColor; margin-top: 1px; }
+
+/* Format bar (Park UI toggle group in a surface popover) */
+#ed-fmt { position: absolute; z-index: var(--z-fmt); display: none; gap: 1px; align-items: center; background: var(--ed-surface);
+          border: 1px solid var(--ed-border); border-radius: 9px; padding: 4px; box-shadow: var(--ed-shadow-lg); }
+#ed-fmt button { border: none; background: none; height: 30px; width: 30px; padding: 0; border-radius: var(--ed-r2);
+                 cursor: pointer; color: var(--ed-fg); display: inline-flex; align-items: center; justify-content: center;
+                 transition: background-color var(--ed-fast) var(--ed-ease); }
+#ed-fmt button svg, #ed-rowtools button svg { width: 17px; height: 17px; fill: currentColor; }
+#ed-slotbar button svg { width: 14px; height: 14px; fill: currentColor; margin-right: 5px; vertical-align: -2px; }
+#ed-fmt button:hover:not(:disabled) { background: var(--ed-gray-a3); }
+#ed-fmt button:active:not(:disabled) { background: var(--ed-gray-a4); }
+#ed-fmt button:disabled { color: var(--ed-fg-subtle); opacity: .6; cursor: default; }
+#ed-fmt .ed-fmt-bold { font-weight: 800; } #ed-fmt .ed-fmt-italic { font-style: italic; }
+#ed-fmt .ed-fmt-underline { text-decoration: underline; }
+#ed-fmt .sep { width: 1px; height: 20px; background: var(--ed-border); margin: 0 4px; }
+
+/* Row tools (vertical icon-button group) */
+#ed-rowtools { position: absolute; z-index: var(--z-rowtools); display: none; flex-direction: column; gap: 2px; background: var(--ed-surface);
+               border: 1px solid var(--ed-border); border-radius: var(--ed-r3); padding: 4px; box-shadow: var(--ed-shadow-md); }
+#ed-rowtools button { border: none; background: none; width: 28px; height: 28px; border-radius: var(--ed-r2); cursor: pointer;
+                      color: var(--ed-fg-muted); display: inline-flex; align-items: center; justify-content: center; }
+#ed-rowtools button:hover { background: var(--ed-gray-a3); color: var(--ed-fg); }
+#ed-rowtools button[data-row=delete]:hover { background: var(--ed-error-bg); color: var(--ed-error); }
+
+/* Image slot bar */
+#ed-slotbar { position: absolute; z-index: var(--z-slotbar); display: none; gap: 4px; align-items: center; background: var(--ed-surface);
+              border: 1px solid var(--ed-border); border-radius: var(--ed-r3); padding: 4px 4px 4px 8px; box-shadow: var(--ed-shadow-md); }
+#ed-slotbar button { height: 26px; padding: 0 8px; border: 1px solid var(--ed-border-outline); background: var(--ed-surface);
+                     border-radius: var(--ed-r2); cursor: pointer; font-weight: 600; }
+#ed-slotbar button:hover { background: var(--ed-surface-hover); border-color: var(--ed-border-hover); }
+#ed-slotbar button.warn { border-color: var(--ed-warning-border); color: var(--ed-warning); background: var(--ed-warning-bg); }
+.ed-slot-label { color: var(--ed-fg-muted); font-weight: 500; margin-right: 4px; }
+
+/* Record editor (Park UI dialog content + field + input) */
+#ed-pop { position: fixed; z-index: var(--z-pop); width: 380px; max-height: 80vh; overflow: auto; background: var(--ed-surface);
+          border: 1px solid var(--ed-border); border-radius: var(--ed-r3); padding: 20px; box-sizing: border-box;
+          box-shadow: var(--ed-shadow-lg); }
+.ed-pop-title { font-size: 18px; line-height: 28px; font-weight: 600; margin-bottom: 2px; }
+.ed-pop-note { color: var(--ed-fg-muted); margin-bottom: 16px; }
+.ed-field { display: block; margin-bottom: 12px; }
+.ed-field span { display: block; color: var(--ed-fg); font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+.ed-field input, .ed-field textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--ed-border-outline);
+    border-radius: var(--ed-r2); padding: 6px 10px; font-family: 'EdUI', 'Mal', system-ui, sans-serif;
+    font-size: 14px; line-height: 20px; background: var(--ed-surface); color: var(--ed-fg); transition: border-color .12s, box-shadow .12s; }
+.ed-field input { height: 36px; }
+.ed-field input:hover, .ed-field textarea:hover { border-color: var(--ed-border-hover); }
+.ed-field input:focus, .ed-field textarea:focus { outline: none; border-color: var(--ed-accent); box-shadow: 0 0 0 1px var(--ed-accent); }
+.ed-field input::placeholder, .ed-field textarea::placeholder { color: var(--ed-fg-subtle); }
+.ed-pop-error { color: var(--ed-error); min-height: 1em; margin: 2px 0 8px; }
+.ed-pop-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.ed-pop-actions .ed-btn { height: 36px; padding: 0 14px; }
+
+/* Toast (Park UI toast: surface, shadow lg) */
+#ed-toast { display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: var(--z-toast);
+            background: var(--ed-surface); color: var(--ed-fg); padding: 12px 16px; border-radius: var(--ed-r3);
+            border: 1px solid var(--ed-border); box-shadow: var(--ed-shadow-lg); max-width: 70%; font-weight: 500;
+            padding-left: 34px; }
+#ed-toast::before { content: ""; position: absolute; left: 14px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
+                    border-radius: 4px; background: var(--ed-error); }
+#ed-toast.ok::before { background: var(--ed-success); }
+#ed-toast.show { animation: edtoast .32s var(--ed-ease); }
+@keyframes edtoast { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+#ed-pop, #ed-fmt, #ed-rowtools, #ed-slotbar { animation: edpanel .22s var(--ed-ease); }
+@keyframes edpanel { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.ed-btn:active, #ed-fmt button:active, #ed-rowtools button:active, #ed-slotbar button:active { transform: translateY(1px); }
+.ed-tray, .ed-cover-tools { transition: opacity .2s var(--ed-ease); }
+/* an image placed or replaced settles into the page */
+.ed-arrived { animation: edarrive var(--ed-slow) var(--ed-ease); }
+@keyframes edarrive { from { opacity: 0.25; filter: saturate(0.4); } to { opacity: 1; filter: none; } }
+.cover-sheet .art.ed-arrived { animation-duration: 420ms; }
+body.ed-reduce *, body.ed-reduce *::before, body.ed-reduce *::after {
+  animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #ed-pop, #ed-fmt, #ed-rowtools, #ed-slotbar, #ed-toast.show, .ed-flash, .ed-arrived { animation: none !important; }
+  .ed-btn, .ed-tray, .ed-cover-tools { transition: none !important; }
+}
+
+@media print { .ed-only, #ed-fmt, #ed-rowtools, #ed-slotbar, #ed-pop, #ed-toast { display: none !important; } }
