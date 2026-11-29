@@ -217,6 +217,7 @@ class RecordList(QWidget):
             f.edited.connect(lambda k=key: self._edited(k))
             self.inputs[key] = f
             self.form.addWidget(f)
+        self.form.addStretch(1)  # spare height goes below the fields, never between a label and its box
         form_holder = QWidget()
         form_holder.setLayout(self.form)
         scroll = QScrollArea()
