@@ -117,5 +117,39 @@ class SettingsTests(unittest.TestCase):
         self.assertIn("Church name", o.status.text())
 
 
+class RemoveRecordButtonTests(unittest.TestCase):
+    """Remove person asks first (a regression: clicked(bool) arrived as confirm=False and skipped the question)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.studio = Studio(self.dir / "data")
+        self.studio.finish_onboarding(synthetic_profile(self.studio.store, self.dir))
+        self.window = MainWindow(self.studio)
+
+    def tearDown(self):
+        self.window.close()
+        self.tmp.cleanup()
+
+    def test_remove_person_button_asks_and_respects_the_answer(self):
+        from unittest import mock
+        from PySide6.QtWidgets import QMessageBox
+        from app.ui import records
+        d = SettingsDialog(self.studio, self.window, "office_bearers")
+        d.show()
+        people = d.editor.tables["office_bearers"]
+        people.list.setCurrentRow(0)
+        before = len(people.records())
+        with mock.patch.object(records.QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as ask:
+            people.delete_btn.click()
+        ask.assert_called_once()
+        self.assertEqual(len(people.records()), before, "answering No keeps the person")
+        with mock.patch.object(records.QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            people.delete_btn.click()
+        self.assertEqual(len(people.records()), before - 1)
+        d.dirty = False
+        d.close()
+
+
 if __name__ == "__main__":
     unittest.main()

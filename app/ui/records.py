@@ -236,7 +236,7 @@ class RecordList(QWidget):
         self.delete_btn = QPushButton(f"Remove {noun}")
         self.delete_btn.setObjectName("danger")
         self.delete_btn.setIcon(icon("trash", T["error"], 15))
-        self.delete_btn.clicked.connect(self.delete)
+        self.delete_btn.clicked.connect(lambda *_: self.delete())  # never pass clicked(bool) as confirm
         foot.addWidget(self.delete_btn)
         pl.addLayout(foot)
         self.placeholder = QLabel(f"Select a {noun} to see and edit the details, or add a new one.")

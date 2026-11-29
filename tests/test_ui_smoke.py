@@ -111,7 +111,12 @@ class WorkspaceTest(unittest.TestCase):
         self.assertTrue(self.ws.next_btn.text().startswith("Next: "))
 
     def test_02_import_workbook_through_the_tray(self):
-        self.rerender(lambda: self.ws.tray.import_workbook(str(SAMPLE)))
+        # click the tray's own button (a regression: clicked(bool) once arrived as the path and nothing happened)
+        from unittest import mock
+        from app.ui import workspace as ws_module
+        self.ws.toggle_tray(True)
+        with mock.patch.object(ws_module.QFileDialog, "getOpenFileName", return_value=(str(SAMPLE), "")):
+            self.rerender(lambda: self.ws.tray.import_btn.click())
         self.assertTrue(self.ws.tray.isVisible())
         self.assertEqual("Sources  1", self.ws.sources_btn.text())
         self.assertEqual(self.ws.statuses["lectionary"].label, "Ready")
@@ -290,6 +295,17 @@ class WorkspaceTest(unittest.TestCase):
         self.assertIn("PAG", text)
         # nothing was requested from the network by the canvas
         self.assertEqual(self.ws.canvas.interceptor.blocked, [])
+        # Export PDF… through the dialog's own button (a regression: clicked(bool) arrived as the destination)
+        from unittest import mock
+        from app.ui import workspace as ws_module
+        dialog = ws_module.ExportDialog(self.ws, r)
+        target = self.dir / "exported" / "Koinonia.pdf"
+        target.parent.mkdir(exist_ok=True)
+        with mock.patch.object(ws_module.QFileDialog, "getSaveFileName", return_value=(str(target), "")):
+            dialog.export_btn.click()
+        self.assertTrue(target.exists(), "Export PDF… wrote the file")
+        self.assertEqual(dialog.exported, target)
+        dialog.close()
 
     def test_12_reopen_after_restart_keeps_everything(self):
         studio2 = Studio(self.dir / "data")
