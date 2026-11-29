@@ -183,6 +183,23 @@ class Flows:
 
         QMenu.exec = menu_exec
 
+        class ScriptedMenu(QMenu):  # assigning QMenu.exec does not reach every call; a subclass always does
+            def exec(self, *args):
+                return menu_exec(self, *args)
+
+        from app.ui import library as library_module, workspace as workspace_module
+        workspace_module.QMenu = ScriptedMenu
+        library_module.QMenu = ScriptedMenu
+
+        class ScriptedBox(QMessageBox):
+            def exec(self):
+                return box_exec(self)
+
+            def clickedButton(self):
+                return getattr(self, "_clicked_button", None)
+
+        library_module.QMessageBox = ScriptedBox
+
         def get_open(*_a, **_k):
             path = flows.answers.pop(0)[1] if flows.answers else ""
             return str(path), ""
