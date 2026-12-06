@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      draft_release:
+        description: "Attach the tested installers to a draft GitHub release"
+        type: boolean
+        default: false
 
 concurrency:
   group: desktop-${{ github.ref }}
@@ -112,3 +117,36 @@ jobs:
             release/StephanianKoinonia-*.dmg
             selftest-dmg/self-test-newsletter.pdf
           retention-days: 14
+
+  # Run by hand (Actions > Desktop app > Run workflow, "draft_release" ticked): the installers built and
+  # self-tested above are attached to a DRAFT release. Nothing is published until someone publishes it.
+  draft-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.draft_release
+    needs: [windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: artifacts
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -e
+          VERSION=$(echo "0.1.0")
+          TAG="v${VERSION}-draft"
+          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
+          files=$(find artifacts -name 'StephanianKoinonia-*' \( -name '*.exe' -o -name '*.dmg' \))
+          echo "$files"
+          notes="Draft build of Newsletter Studio ${VERSION} from ${GITHUB_REF_NAME} @ ${SHORT}. Each installer passed the app's self-test in CI. Not code-signed yet: Windows SmartScreen and macOS Gatekeeper will warn on first launch."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --draft --target "$GITHUB_SHA" --title "Newsletter Studio ${VERSION} (draft, ${SHORT})" --notes "$notes"
+            gh release upload "$TAG" $files --clobber
+          else
+            gh release create "$TAG" $files --draft --target "$GITHUB_SHA" \
+              --title "Newsletter Studio ${VERSION} (draft, ${SHORT})" --notes "$notes"
+          fi
+
