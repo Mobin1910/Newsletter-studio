@@ -804,6 +804,27 @@ class Workspace(QWidget):
         self.after_change(change, f"{spec.label if spec else 'Image'} added from {Path(path).name}.")
 
     # ------------------------------------------------------------------ toolbar actions
+    # ------------------------------------------------------------------ cover artwork with ChatGPT
+    def copy_artwork_prompt(self) -> bool:
+        """Put the bundled prompt on the clipboard. On failure the prompt is shown to copy by hand."""
+        from .artwork_prompt import COPIED_MESSAGE, copy_prompt
+        problem = copy_prompt()
+        if problem:
+            self.set_message(problem, error=True)
+            QTimer.singleShot(0, lambda: self.show_artwork_prompt(problem))
+            return False
+        self.set_message(COPIED_MESSAGE)
+        return True
+
+    def show_artwork_prompt(self, error: str = "") -> None:
+        """The exact bundled prompt (rendered), with Copy prompt; or the raw text to copy by hand."""
+        from .artwork_prompt import PromptDialog
+        dialog = PromptDialog(self, error)
+        dialog.copy_btn.clicked.connect(lambda *_: self.canvas.page().runJavaScript(
+            "window.ED && ED.promptCopied && ED.promptCopied()") if not dialog.error.isVisible() else None)
+        self.prompt_dialog = dialog
+        dialog.open()
+
     def set_message(self, text: str, error: bool = False) -> None:
         self.message.setText(text)
         self.message.setToolTip(text)

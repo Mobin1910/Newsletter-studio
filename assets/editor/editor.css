@@ -95,19 +95,35 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 
 /* Cover */
 .ed-empty-cover { background: #16142a !important; }
-.ed-cover-drop { position: absolute; left: 60pt; right: 60pt; top: 170pt; height: 300pt; border: 2px dashed rgba(255,255,255,.5);
-                 border-radius: var(--ed-r3); display: flex; align-items: center; justify-content: center; text-align: center;
-                 transition: background-color .12s, border-color .12s; }
-.ed-cover-drop.ed-drop { background: rgba(142, 78, 198, .28); border-color: #fff; }
-.ed-cover-drop-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.ed-cover-drop-inner b { font-size: 20px; line-height: 30px; font-weight: 600; color: #fff; }
-.ed-cover-drop-inner span { color: #fff; font-size: 14px; }
-.ed-cover-drop-inner small { color: rgba(255,255,255,.72); max-width: 260px; text-align: center; font-size: 12px; line-height: 18px; }
+/* No artwork yet: two equal ways to supply it (prepare it in ChatGPT, or upload a picture). Never printed. */
+.ed-cover-choice { position: absolute; left: 44pt; right: 44pt; top: 168pt; display: flex; align-items: stretch;
+  gap: 0; background: var(--ed-surface); border-radius: var(--ed-r3); box-shadow: var(--ed-shadow-lg);
+  color: var(--ed-fg); font: 400 13px/1.5 'EdUI', sans-serif; }
+.ed-choice { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 22px 22px 20px; box-sizing: border-box; }
+.ed-choice > svg, .ed-cover-drop-inner > svg { width: 22px; height: 22px; fill: var(--ed-accent); }
+.ed-choice h3 { margin: 2px 0 0; font: 600 16px/1.35 'EdUI', sans-serif; color: var(--ed-fg); }
+.ed-choice p { margin: 0; color: var(--ed-fg-muted); }
+.ed-choice small { color: var(--ed-fg-subtle); font-size: 11.5px; line-height: 1.45; margin-top: auto; padding-top: 6px; }
+.ed-choice-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.ed-choice-actions .ed-btn svg { width: 14px; height: 14px; fill: currentColor; }
+.ed-btn.ed-link { border-color: transparent; background: transparent; color: var(--ed-accent-fg); }
+.ed-btn.ed-link:hover { background: var(--ed-accent-a3); }
+.ed-choice-or { flex: 0 0 1px; background: var(--ed-border); position: relative; margin: 20px 0; }
+.ed-choice-or span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 4px 0;
+  background: var(--ed-surface); color: var(--ed-fg-subtle); font-size: 11.5px; }
+.ed-steps { margin: 2px 0 0; padding-left: 18px; color: var(--ed-fg); }
+.ed-steps li { margin: 2px 0; }
+.ed-cover-drop { border: 1.5px dashed transparent; border-radius: 0 var(--ed-r3) var(--ed-r3) 0;
+  transition: background-color .12s, border-color .12s; }
+.ed-cover-drop.ed-drop { background: var(--ed-accent-a3); border-color: var(--ed-accent); }
+.ed-cover-drop-inner { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; height: 100%; }
 .ed-cover-tools { position: absolute; left: 12pt; right: 12pt; top: 486pt; display: flex; gap: 8px; align-items: center;
                   background: var(--ed-surface); border-radius: var(--ed-r3); padding: 6px 8px; box-shadow: var(--ed-shadow-lg);
                   opacity: 0; transition: opacity .12s; }
 .cover-sheet:hover .ed-cover-tools, .ed-force .ed-cover-tools { opacity: 1; }
-.ed-cover-tools .ed-hint { color: var(--ed-fg-muted); flex: 1; padding-left: 4px; }
+.ed-cover-tools .ed-hint { color: var(--ed-fg-muted); flex: 1; padding-left: 4px; white-space: nowrap; }
+.ed-cover-tools label { white-space: nowrap; }
 .ed-cover-tools label { display: inline-flex; align-items: center; gap: 8px; color: var(--ed-fg-muted); font-weight: 500; }
 .ed-cover-tools input[type=range] { width: 120px; accent-color: var(--ed-accent); }
 .ed-cover-tools .ed-btn svg { width: 14px; height: 14px; fill: currentColor; }

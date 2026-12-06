@@ -125,22 +125,30 @@
     sheet.innerHTML = data.cover;
     var info = data.cover_info || {};
     if (!info.has_art) {
-      var drop = el("div", "ed-only ed-cover-drop");
-      drop.setAttribute("data-drop-slot", "cover");
-      drop.innerHTML = "<div class='ed-cover-drop-inner'><b>Cover artwork</b><span>Drop the picture for this " +
-        "quarter here</span><button type='button' class='ed-btn ed-primary' data-act='slot-add' " +
-        "data-slot='cover'>Browse…</button><small>Portrait image, at least 1241 × 1754 pixels for sharp " +
-        "printing.</small></div>";
-      sheet.appendChild(drop);
+      // two equal ways to supply the artwork: prepare it in ChatGPT, or upload a picture you already have
+      var choice = el("div", "ed-only ed-cover-choice");
+      choice.innerHTML =
+        "<section class='ed-choice ed-choice-prompt'>" + promptCard(false) + "</section>" +
+        "<div class='ed-choice-or'><span>or</span></div>" +
+        "<section class='ed-choice ed-cover-drop' data-drop-slot='cover'>" +
+        "<div class='ed-cover-drop-inner'>" + svg("upload-simple") + "<h3>Upload artwork</h3>" +
+        "<p>Drop the picture for this quarter here, or choose it from your computer.</p>" +
+        "<div class='ed-choice-actions'><button type='button' class='ed-btn ed-primary' data-act='slot-add' " +
+        "data-slot='cover'>Browse…</button></div>" +
+        "<small>Portrait image, at least 1241 × 1754 pixels for sharp printing. The title, seal and contact " +
+        "details are added by Newsletter Studio.</small></div></section>";
+      sheet.appendChild(choice);
     } else {
       var bar = el("div", "ed-only ed-cover-tools");
       var pct = Math.round((info.crop.scale || 1) * 100);
-      bar.innerHTML = "<span class='ed-hint'>Drag the picture to position it</span>" +
+      bar.innerHTML = "<span class='ed-hint'>Drag to position</span>" +
         "<label>Zoom <input type='range' min='100' max='400' step='5' value='" + pct + "' id='ed-zoom'></label>" +
         "<label title='A gentle darkening behind the lower text, for artwork that is too light there. " +
         "The artwork itself is never changed.'><input type='checkbox' id='ed-overlay'" +
         (info.overlay === "subtle" ? " checked" : "") + "> Readability overlay</label>" +
         "<button type='button' class='ed-btn' data-act='crop-reset'>" + svg("frame-corners") + "Reset</button>" +
+        "<button type='button' class='ed-btn' data-act='prompt-preview' title='The prompt for creating cover " +
+        "artwork in ChatGPT'>" + svg("chat-text") + "ChatGPT prompt</button>" +
         "<button type='button' class='ed-btn' data-act='slot-add' data-slot='cover'>" + svg("upload-simple") + "Replace…</button>" +
         "<button type='button' class='ed-btn' data-act='slot-remove' data-slot='cover'>" + svg("trash") + "Remove</button>";
       sheet.appendChild(bar);
@@ -549,6 +557,44 @@
     });
   }
 
+  // ------------------------------------------------------------------ ChatGPT prompt for the artwork
+  var STEPS = ["Open ChatGPT.", "Start a new conversation and paste the copied prompt.",
+               "Answer the questions about the quarterly theme and Bible passage.", "Save the generated image.",
+               "Return to Newsletter Studio and upload it."];
+
+  function promptCard(copied) {
+    if (copied) {
+      return svg("check-circle") + "<h3>Prompt copied</h3>" +
+        "<p>The image is created in ChatGPT, not in Newsletter Studio.</p><ol class='ed-steps'>" +
+        STEPS.map(function (s) { return "<li>" + s + "</li>"; }).join("") + "</ol>" +
+        "<div class='ed-choice-actions'><button type='button' class='ed-btn' data-act='prompt-copy'>" +
+        svg("copy") + "Copy again</button><button type='button' class='ed-btn ed-link' " +
+        "data-act='prompt-preview'>Preview prompt</button></div>";
+    }
+    return svg("chat-text") + "<h3>Create your cover artwork</h3>" +
+      "<p>Generate a cover image inspired by your quarterly theme and Bible reference. We’ve prepared a " +
+      "prompt that guides ChatGPT to create artwork suited to your newsletter layout.</p>" +
+      "<div class='ed-choice-actions'><button type='button' class='ed-btn ed-primary' data-act='prompt-copy'>" +
+      svg("copy") + "Copy ChatGPT prompt</button><button type='button' class='ed-btn ed-link' " +
+      "data-act='prompt-preview'>Preview prompt</button></div>" +
+      "<small>Works in a standard ChatGPT conversation. Image generation availability depends on your " +
+      "ChatGPT account.</small>";
+  }
+
+  function promptCopied() {
+    var card = $("#pages .ed-choice-prompt");
+    if (card) card.innerHTML = promptCard(true);
+    toast("Prompt copied. Paste it into ChatGPT to create your artwork.", "ok");
+  }
+
+  function copyPrompt() {
+    call("copyArtworkPrompt", function (result) {
+      var r = {};
+      try { r = JSON.parse(result || "{}"); } catch (e) { r = {}; }
+      if (r.ok) promptCopied();  // only after the clipboard really holds the prompt
+    });
+  }
+
   // ------------------------------------------------------------------ upload slots
   function showSlotBar(img) {
     var bar = $("#ed-slotbar");
@@ -641,6 +687,7 @@
   }
 
   window.ED = {
+    promptCopied: promptCopied,
     scrollTo: function (id) {
       var target = id === "cover" ? $("#pages .cover-sheet")
         : $("#pages [data-anchor='" + id + "']") || $("#pages [data-section='" + id + "']");
@@ -693,6 +740,8 @@
       else if (a === "profile") call("openProfile", d.section);
       else if (a === "reviewed") call("markReviewed", d.category);
       else if (a === "slot-add") call("browseSlot", d.slot, d.label || "");
+      else if (a === "prompt-copy") copyPrompt();
+      else if (a === "prompt-preview") call("previewArtworkPrompt");
       else if (a === "slot-remove" && window.confirm("Remove the cover artwork?")) call("removeSlot", d.slot);
       return;
     }

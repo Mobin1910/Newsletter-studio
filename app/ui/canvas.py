@@ -223,6 +223,15 @@ class CanvasBridge(QObject):
     def setCoverOverlay(self, overlay: str) -> str:  # noqa: N802
         return self._do(lambda: self.session.set_cover_overlay(overlay))
 
+    @Slot(result=str)
+    def copyArtworkPrompt(self) -> str:  # noqa: N802
+        """Copy the bundled ChatGPT prompt; on failure, show it for copying by hand. Never touches the network."""
+        return json.dumps({"ok": self.ws.copy_artwork_prompt()})
+
+    @Slot()
+    def previewArtworkPrompt(self) -> None:  # noqa: N802
+        QTimer.singleShot(0, lambda: self.ws.show_artwork_prompt())
+
 
 class DocumentCanvas(QWebEngineView):
     def __init__(self, workspace, parent=None):

@@ -77,6 +77,25 @@ def _workspace_check(studio, issue: str, pdf_pages: int) -> dict:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
+def _resource_check() -> dict:
+    """Files the packaged application must carry (proves the installer/DMG bundles them)."""
+    import hashlib
+    from .paths import assets_dir
+    found = {}
+    prompt = assets_dir() / "prompts" / "church-newsletter-cover-artwork.md"
+    try:
+        text = prompt.read_text(encoding="utf-8")
+        found["cover_prompt"] = {"ok": text.startswith("# Church Newsletter Cover Artwork Generator")
+                                 and "| Image height | Required visual treatment |" in text,
+                                 "bytes": len(text.encode("utf-8")),
+                                 "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+    except OSError as exc:
+        found["cover_prompt"] = {"ok": False, "error": str(exc)}
+    icons = [assets_dir() / "cover" / "icons" / f"{n}.svg" for n in ("church", "parsonage", "website", "email", "phone")]
+    found["cover_icons"] = {"ok": all(i.is_file() for i in icons)}
+    return {"ok": all(v["ok"] for v in found.values()), **found}
+
+
 def run(output_folder: str | None = None) -> int:
     from .core.parish_profile import empty_profile
     from .paths import resource_root
@@ -110,8 +129,9 @@ def run(output_folder: str | None = None) -> int:
         result = studio.generate(issue, out_dir / "self-test-newsletter.pdf", overwrite=True,
                                  progress=lambda i, n, s: _say(f"[{i + 1}/{n}] {s}"))
         workspace = _workspace_check(studio, issue, result.page_count)
-        summary = {"ok": result.checks.ok and not result.blocked_requests and workspace["ok"],
-                   "pages": result.page_count, "workspace": workspace,
+        resources = _resource_check()
+        summary = {"ok": result.checks.ok and not result.blocked_requests and workspace["ok"] and resources["ok"],
+                   "pages": result.page_count, "workspace": workspace, "resources": resources,
                    "checks_passed": len(result.checks.passed), "checks_failed": result.checks.failed,
                    "blocked_requests": result.blocked_requests, "seconds": round(time.time() - started, 1),
                    "output": str(result.output_path) if output_folder else "(temporary)"}

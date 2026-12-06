@@ -71,6 +71,37 @@ twice.
 - When the part of the artwork behind the text is too bright or too busy, the editor warns. The image is
   never altered.
 
+## Creating the artwork with ChatGPT
+
+When an issue has no artwork, the cover offers two equal ways to supply it: *Create your cover artwork*
+with ChatGPT, or *Upload artwork*.
+
+**How it works:**
+- Newsletter Studio generates no images and makes no network requests.
+- It hands over a prepared prompt: [`assets/prompts/church-newsletter-cover-artwork.md`](../assets/prompts/church-newsletter-cover-artwork.md),
+  bundled with the application.
+- *Copy ChatGPT prompt* puts the whole file on the clipboard. It reports success only after reading the
+  clipboard back.
+- *Preview prompt* shows the same file, rendered: headings, lists and the gradient table.
+
+**The administrator's steps:**
+1. Paste the prompt into a new ChatGPT conversation.
+2. Answer its two questions: the quarterly theme, and the Bible passage.
+3. Save the one image it makes.
+4. Upload the image through the ordinary cover slot, where it can be cropped, zoomed and repositioned as
+   usual.
+
+**If the clipboard refuses:** the preview opens with the raw Markdown selected-ready, to copy by hand.
+
+**Once artwork exists:** the prompt stays one click away under *ChatGPT prompt* in the cover tools.
+
+**Why the prompt fits the cover:** it asks ChatGPT for artwork only, with no titles, seal, text or icons,
+and with the layout's zones and the bottom gradient composed in. The application then places everything
+else, as described above.
+
+The Markdown file is the only copy of the prompt: the interface reads it and never duplicates it. The
+self-test confirms it is present in the built Windows installer and macOS app.
+
 ## Verification
 
 - `tests/test_cover.py` checks the following:

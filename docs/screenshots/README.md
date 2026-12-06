@@ -61,6 +61,10 @@ Made by `QT_QPA_PLATFORM=offscreen python tools/cover_screenshots.py docs/screen
 | `08-missing-seal-in-the-editor` | No seal in Settings: a placeholder in the editor, nothing invented |
 | `09-legibility-warning-for-bright-artwork` | Bright artwork behind the text: the editor warns |
 | `10-subtle-readability-overlay` | The optional subtle overlay turned on |
+| `11-no-artwork-two-ways-to-supply-it` | No artwork yet: *Create your cover artwork* (copy or preview the ChatGPT prompt) beside *Upload artwork* |
+| `12-prompt-preview` | The prompt preview: the exact bundled Markdown file, rendered, with *Copy prompt* |
+| `13-prompt-copied-next-steps` | After copying: the five steps (the image is made in ChatGPT, not in Newsletter Studio) |
+| `14-artwork-uploaded-and-composed` | The saved image uploaded through the ordinary cover slot, composed under the seal and text |
 
 ## Motion demos
 

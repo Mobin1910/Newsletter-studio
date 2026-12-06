@@ -4,7 +4,9 @@
 
 Scenes: the complete cover in the editor; replacing and repositioning the artwork;
 the exported PDF cover; a cover with longer-than-reference information (editor and
-PDF); the missing-seal state; and the legibility warning for bright artwork.
+PDF); the missing-seal state; the legibility warning for bright artwork; and
+creating artwork with ChatGPT (the two options, the prompt preview, the steps after
+copying, and the uploaded artwork composed).
 """
 from __future__ import annotations
 
@@ -88,12 +90,44 @@ class Shots:
         self.made.append(path)
         print(path, flush=True)
 
+    def chatgpt(self, scratch: Path) -> None:
+        """No artwork yet: create it in ChatGPT (copy or preview the prompt) or upload a picture."""
+        from tools.sample_art import cover_art
+        self.rendered(lambda: self.ws.after_change(self.ws.session.remove_slot("cover")), 1200)
+        self.shot("11-no-artwork-two-ways-to-supply-it")
+        self.ws.show_artwork_prompt()
+        dialog = self.ws.prompt_dialog
+        dialog.resize(820, 780)
+        dialog.move(self.window.mapToGlobal(self.window.rect().center()) - dialog.rect().center())
+        wait(ms=900)
+        path = self.out / "12-prompt-preview.png"
+        base = self.window.grab()
+        from PySide6.QtCore import QPoint
+        from PySide6.QtGui import QPainter
+        painter = QPainter(base)
+        painter.drawPixmap(dialog.mapToGlobal(QPoint(0, 0)) - self.window.mapToGlobal(QPoint(0, 0)), dialog.grab())
+        painter.end()
+        base.save(str(path))
+        self.made.append(path)
+        print(path, flush=True)
+        dialog.close()
+        self.js("document.querySelector(\"[data-act='prompt-copy']\").click()")
+        wait(ms=900)
+        self.shot("13-prompt-copied-next-steps")
+        art = cover_art(scratch / "from-chatgpt.png", "dawn")
+        self.rendered(lambda: self.ws.browse_slot("cover", path=str(art)), 1400)
+        self.shot("14-artwork-uploaded-and-composed", show_tools=True)
+
     def run(self, scratch: Path) -> list[Path]:
         from tools.sample_art import cover_art
         self.window.open_issue(DRAFT)
         wait(lambda: self.ws.page_count > 0)
         self.ws.zoom.setCurrentText("Fit page")
         wait(ms=1200)
+        if os.environ.get("ONLY_CHATGPT"):
+            self.chatgpt(scratch)
+            self.window.close()
+            return self.made
         self.shot("01-cover-in-the-editor")
         self.shot("02-cover-editing-tools", show_tools=True)
         # replace the artwork with another picture, then move it
@@ -140,6 +174,7 @@ class Shots:
         self.rendered(lambda: self.js("(function(){var c=document.querySelector('#ed-overlay'); c.checked=true;"
                                       "c.dispatchEvent(new Event('change',{bubbles:true})); return 1;})()"), 1400)
         self.shot("10-subtle-readability-overlay", show_tools=True)
+        self.chatgpt(scratch)
         self.window.close()
         return self.made
 

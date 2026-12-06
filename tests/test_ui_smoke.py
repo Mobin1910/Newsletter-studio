@@ -110,6 +110,30 @@ class WorkspaceTest(unittest.TestCase):
         self.assertRegex(_re.sub(r"<[^>]+>", "", self.ws.progress_title.text()), r"^\d+ of \d+ sections ready  ·  \d+ to do$")
         self.assertTrue(self.ws.next_btn.text().startswith("Next: "))
 
+    def test_01b_cover_offers_chatgpt_prompt_and_upload(self):
+        """No artwork yet: create it with ChatGPT (copy or preview the bundled prompt) or upload a picture."""
+        from app.ui.artwork_prompt import PROMPT_FILE
+        self.assertTrue(self.js("!!document.querySelector('.cover-sheet .ed-choice-prompt')"))
+        self.assertTrue(self.js("!!document.querySelector(\".cover-sheet .ed-cover-drop [data-act='slot-add']\")"))
+        texts = self.js("document.querySelector('.cover-sheet .ed-cover-choice').innerText")
+        for expected in ("Create your cover artwork", "Copy ChatGPT prompt", "Preview prompt", "Upload artwork",
+                         "Image generation availability depends on your ChatGPT account"):
+            self.assertIn(expected, texts)
+        APP.clipboard().setText("")
+        self.js("document.querySelector(\"[data-act='prompt-copy']\").click(); 1")
+        self.assertTrue(wait_until(lambda: APP.clipboard().text() != "", 5000))
+        self.assertEqual(APP.clipboard().text(), PROMPT_FILE.read_text(encoding="utf-8"))
+        self.assertTrue(wait_until(lambda: self.js("!!document.querySelector('.ed-choice-prompt .ed-steps')"), 5000))
+        steps = self.js("document.querySelector('.ed-choice-prompt').innerText")
+        for step in ("Open ChatGPT.", "Save the generated image.", "Return to Newsletter Studio and upload it."):
+            self.assertIn(step, steps)
+        self.assertIn("Prompt copied", self.ws.message.text())
+        self.js("document.querySelector(\"[data-act='prompt-preview']\").click(); 1")
+        self.assertTrue(wait_until(lambda: getattr(self.ws, "prompt_dialog", None) is not None
+                                   and self.ws.prompt_dialog.isVisible(), 5000))
+        self.assertEqual(self.ws.prompt_dialog.text, PROMPT_FILE.read_text(encoding="utf-8"))
+        self.ws.prompt_dialog.close()
+
     def test_02_import_workbook_through_the_tray(self):
         # click the tray's own button (a regression: clicked(bool) once arrived as the path and nothing happened)
         from unittest import mock
@@ -314,7 +338,9 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(r.page_count, canvas_pages, "the canvas shows the same number of pages as the PDF")
         text = "\n".join(p.extract_text() for p in pypdf.PdfReader(str(r.output_path)).pages)
         for leak in ("Leave out", "Replace", "Mark reviewed", "Needs information", "Drop the picture",
-                     "This issue", "Parish profile", "Browse"):
+                     "This issue", "Parish profile", "Browse", "ChatGPT", "Create your cover artwork",
+                     "Prompt copied", "Upload artwork", "Readability overlay", "Drag to position",
+                     "theme of the quarter"):
             self.assertNotIn(leak, text, "editor-only controls must never print")
         self.assertIn("1 Sample Lane", text)
         self.assertIn("Dear friends", text)

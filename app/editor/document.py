@@ -288,7 +288,8 @@ class EditorDocument:
         icon_dir = WEB.parent / "ui" / "icons"
         names = ("text-b", "text-italic", "text-underline", "text-align-left", "text-align-center", "text-align-right",
                  "text-align-justify", "list-bullets", "link-simple", "paragraph", "pencil-simple", "plus", "arrow-up",
-                 "arrow-down", "trash", "upload-simple", "warning-circle", "crop", "x", "frame-corners")
+                 "arrow-down", "trash", "upload-simple", "warning-circle", "crop", "x", "frame-corners", "copy",
+                 "check-circle", "chat-text")
         icons = {n: (icon_dir / f"{n}.svg").read_text(encoding="utf-8") for n in names if (icon_dir / f"{n}.svg").exists()}
         return ("<!doctype html><html><head><meta charset='utf-8'>"
                 f"<style id='ed-tokens'>{css_variables()}</style>"
