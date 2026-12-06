@@ -120,6 +120,10 @@ The canvas receives the same flag (`body.ed-reduce`) and also honours `prefers-r
 
 The motion is demonstrated in [`docs/screenshots/motion/`](screenshots/motion/).
 
+## The cover
+
+The printed cover is composed in code over the administrator's artwork, from one layout specification shared by the editor and the PDF. See [COVER.md](COVER.md).
+
 ## Components and patterns
 
 ### Library (home)

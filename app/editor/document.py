@@ -122,10 +122,11 @@ class EditorDocument:
         if artwork is not None and not artwork.exists():
             artwork = None
         crop = CoverCrop.from_dict(cover.get("crop"))
+        overlay = cover.get("overlay", "none")
         css, body = cover_parts(self.studio.meta(record), profile, artwork, crop, self.studio.store.asset_path,
-                                font_css, editor=True)
+                                font_css, editor=True, overlay=overlay)
         info = {"has_art": artwork is not None, "width_px": cover.get("width_px"), "height_px": cover.get("height_px"),
-                "crop": crop.clamped().to_dict(), "label": cover.get("label", "")}
+                "crop": crop.clamped().to_dict(), "label": cover.get("label", ""), "overlay": overlay}
         if artwork is None:
             body = body.replace("<div class='page'>", "<div class='page ed-empty-cover'>", 1)
         return css, body, info

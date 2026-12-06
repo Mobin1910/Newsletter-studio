@@ -35,7 +35,7 @@ from ..ingestion.merge import Conflict, SourceContribution, merge_sources
 from ..ingestion.template_workbook import build_template
 from ..ingestion.workbook_parser import parse_workbook
 from ..paths import config_dir, user_data_dir
-from ..render.cover import CoverCrop, inspect_artwork
+from ..render.cover import OVERLAYS, CoverCrop, compose, inspect_artwork
 from ..render.engine import GenerationRequest, GenerationResult, generate_newsletter
 from ..render.fonts import import_template_design
 from ..storage.app_store import AppStore, apply_migrations, now_iso
@@ -288,14 +288,28 @@ class Studio:
         record["resolutions"] = {k: v for k, v in record.get("resolutions", {}).items() if v != source_id}
         self.store.save_issue(record)
 
+    def cover_check(self, record: Mapping[str, Any], artwork: Path | None = None):
+        """Resolution and legibility of the cover artwork as it is placed now (the image is never changed)."""
+        cover = record.get("cover") or {}
+        path = artwork or (self.store.asset_path(cover["artwork"]) if cover.get("artwork") else None)
+        if path is None:
+            return None
+        comp = compose(self.meta(record), self.profile())
+        check = inspect_artwork(Path(path), CoverCrop.from_dict(cover.get("crop")), cover.get("overlay", "none"),
+                                text_top=comp.top)
+        return check, comp
+
     def set_cover(self, issue_id: str, artwork: str | Path, crop: CoverCrop | None = None) -> list[str]:
         crop = crop or CoverCrop()
-        check = inspect_artwork(Path(artwork), crop)
         record = self.issue(issue_id)
+        overlay = (record.get("cover") or {}).get("overlay", "none")
+        check = inspect_artwork(Path(artwork), crop, overlay)  # unreadable images are refused here
         record["cover"] = {"artwork": self.store.import_asset(artwork, "cover"), "label": Path(artwork).name,
-                           "crop": crop.clamped().to_dict(), "width_px": check.width_px, "height_px": check.height_px}
+                           "crop": crop.clamped().to_dict(), "width_px": check.width_px, "height_px": check.height_px,
+                           "overlay": overlay}
         self.store.save_issue(record)
-        return list(check.warnings)
+        check, comp = self.cover_check(record)
+        return list(check.warnings) + comp.warnings
 
     def set_cover_crop(self, issue_id: str, crop: CoverCrop) -> list[str]:
         record = self.issue(issue_id)
@@ -303,7 +317,18 @@ class Studio:
             raise WorkflowError("Upload the cover artwork first.")
         record["cover"]["crop"] = crop.clamped().to_dict()
         self.store.save_issue(record)
-        return list(inspect_artwork(self.store.asset_path(record["cover"]["artwork"]), crop).warnings)
+        check, comp = self.cover_check(record)
+        return list(check.warnings) + comp.warnings
+
+    def set_cover_overlay(self, issue_id: str, overlay: str) -> list[str]:
+        """The optional readability overlay behind the lower text: "none" (default) or "subtle"."""
+        if overlay not in OVERLAYS:
+            raise WorkflowError(f"Unknown cover overlay '{overlay}'.")
+        record = self.issue(issue_id)
+        record.setdefault("cover", {})["overlay"] = overlay
+        self.store.save_issue(record)
+        found = self.cover_check(record)
+        return (list(found[0].warnings) + found[1].warnings) if found else []
 
     def cover_preview(self, issue_id: str) -> Path:
         """Render the complete cover with the current crop (for the Theme and cover screen)."""
@@ -318,7 +343,7 @@ class Studio:
         try:
             return render_cover_preview(self.meta(record), self.profile(), self.store.asset_path(cover["artwork"]),
                                         CoverCrop.from_dict(cover.get("crop")), self.store.asset_path,
-                                        folder / "cover-preview.pdf", work)
+                                        folder / "cover-preview.pdf", work, cover.get("overlay", "none"))
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
@@ -512,7 +537,8 @@ class Studio:
             issue=self.meta(record), content=state.content, sections=resolve_sections(state.assessments),
             catalog=self.catalog, profile=self.profile(), asset_path=self.store.asset_path,
             tokens=self.palettes[selection.theme_id].tokens, cover_artwork=self.store.asset_path(cover["artwork"]),
-            cover_crop=CoverCrop.from_dict(cover.get("crop")), output_path=draft,
+            cover_crop=CoverCrop.from_dict(cover.get("crop")), cover_overlay=cover.get("overlay", "none"),
+            output_path=draft,
             work_dir=self.store.new_work_dir(f"generate-{issue_id}"), settings=self.settings(), overwrite=True)
         result = generate_newsletter(request, progress)  # raises on failure: nothing is recorded
         record = self.issue(issue_id)

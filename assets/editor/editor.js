@@ -137,6 +137,9 @@
       var pct = Math.round((info.crop.scale || 1) * 100);
       bar.innerHTML = "<span class='ed-hint'>Drag the picture to position it</span>" +
         "<label>Zoom <input type='range' min='100' max='400' step='5' value='" + pct + "' id='ed-zoom'></label>" +
+        "<label title='A gentle darkening behind the lower text, for artwork that is too light there. " +
+        "The artwork itself is never changed.'><input type='checkbox' id='ed-overlay'" +
+        (info.overlay === "subtle" ? " checked" : "") + "> Readability overlay</label>" +
         "<button type='button' class='ed-btn' data-act='crop-reset'>" + svg("frame-corners") + "Reset</button>" +
         "<button type='button' class='ed-btn' data-act='slot-add' data-slot='cover'>" + svg("upload-simple") + "Replace…</button>" +
         "<button type='button' class='ed-btn' data-act='slot-remove' data-slot='cover'>" + svg("trash") + "Remove</button>";
@@ -206,6 +209,11 @@
       zoom.addEventListener("input", function () { crop.scale = zoom.value / 100; apply(); });
       zoom.addEventListener("change", commit);
     }
+    var overlay = $("#ed-overlay", sheet);
+    if (overlay) overlay.addEventListener("change", function (ev) {
+      ev.stopPropagation();
+      call("setCoverOverlay", overlay.checked ? "subtle" : "none");
+    });
     var reset = $("[data-act=crop-reset]", sheet);
     if (reset) reset.addEventListener("click", function (ev) {
       ev.stopPropagation();

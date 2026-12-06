@@ -54,6 +54,7 @@ class GenerationRequest:
     output_path: Path
     work_dir: Path
     cover_crop: CoverCrop = field(default_factory=CoverCrop)
+    cover_overlay: str = "none"   # optional readability overlay: "none" or "subtle"
     settings: Mapping[str, Any] = field(default_factory=dict)
     expected_text: Mapping[str, list[str]] = field(default_factory=dict)
     overwrite: bool = False
@@ -162,7 +163,8 @@ def generate_newsletter(request: GenerationRequest,
         files = {name: work / f"{name}.html" for name in ("body", "cover", "background")}
         files["body"].write_text(body_html(request, css), encoding="utf-8")
         files["cover"].write_text(cover_html(request.issue, request.profile, Path(request.cover_artwork),
-                                             request.cover_crop, request.asset_path, font_css), encoding="utf-8")
+                                             request.cover_crop, request.asset_path, font_css,
+                                             overlay=request.cover_overlay), encoding="utf-8")
         jobs = [PrintJob(files["cover"], work / "cover.pdf", (PAGE_W, PAGE_H), (0, 0, 0, 0)),
                 PrintJob(files["body"], work / "body.pdf", (PAGE_W, PAGE_H), BODY_MARGINS)]
         bg_asset = request.asset_path(assets.get("background_artwork", "")) if assets.get("background_artwork") else None
@@ -227,12 +229,13 @@ def generate_newsletter(request: GenerationRequest,
 
 
 def render_cover_preview(issue: IssueMetadata, profile: Mapping[str, Any], artwork: Path, crop: CoverCrop,
-                         asset_path: Callable[[str], Path | None], output: Path, work_dir: Path) -> Path:
+                         asset_path: Callable[[str], Path | None], output: Path, work_dir: Path,
+                         overlay: str = "none") -> Path:
     """Print only the cover (same renderer as the newsletter) for the crop/position preview."""
     work_dir.mkdir(parents=True, exist_ok=True)
     faces, _ = resolve_font_faces(profile.get("publication_assets", {}).get("template_fonts", {}), asset_path)
     page = work_dir / "cover-preview.html"
-    page.write_text(cover_html(issue, profile, Path(artwork), crop, asset_path, font_face_css(faces)),
+    page.write_text(cover_html(issue, profile, Path(artwork), crop, asset_path, font_face_css(faces), overlay=overlay),
                     encoding="utf-8")
     try:
         print_html([PrintJob(page, output, (PAGE_W, PAGE_H), (0, 0, 0, 0))], work_dir)

@@ -46,6 +46,22 @@ QT_QPA_PLATFORM=offscreen python tools/motion_demos.py SAMPLE_FOLDER docs/screen
 | `14-onboarding` | First-run parish setup (the same pages, as steps) |
 | `15-generated-pdf` | The generated PDF, checked before export |
 
+## Cover composition ([`cover/`](cover/))
+
+Made by `QT_QPA_PLATFORM=offscreen python tools/cover_screenshots.py docs/screenshots/cover` (see [docs/COVER.md](../COVER.md)).
+
+| File | Scene |
+|---|---|
+| `01-cover-in-the-editor` | The complete cover in the editor: artwork plus the composed seal, title, issue, addresses and contacts |
+| `02-cover-editing-tools` | Cover tools: drag to position, zoom, readability overlay, reset, replace, remove |
+| `03-artwork-replaced` | Another picture placed; the composition is unchanged |
+| `04-artwork-zoomed-and-repositioned` | The picture zoomed and moved; the composition stays put (and a resolution warning) |
+| `05-exported-pdf-cover` | Page 1 of the exported PDF |
+| `06-longer-information-in-the-editor` / `07-longer-information-pdf` | A long title (wraps to two lines), long addresses and six phone numbers |
+| `08-missing-seal-in-the-editor` | No seal in Settings: a placeholder in the editor, nothing invented |
+| `09-legibility-warning-for-bright-artwork` | Bright artwork behind the text: the editor warns |
+| `10-subtle-readability-overlay` | The optional subtle overlay turned on |
+
 ## Motion demos
 
 | File | Interaction |

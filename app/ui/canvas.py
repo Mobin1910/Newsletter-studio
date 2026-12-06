@@ -219,6 +219,10 @@ class CanvasBridge(QObject):
     def cropCover(self, crop: str) -> str:  # noqa: N802
         return self._do(lambda: self.session.set_crop(CoverCrop.from_dict(json.loads(crop))))
 
+    @Slot(str, result=str)
+    def setCoverOverlay(self, overlay: str) -> str:  # noqa: N802
+        return self._do(lambda: self.session.set_cover_overlay(overlay))
+
 
 class DocumentCanvas(QWebEngineView):
     def __init__(self, workspace, parent=None):

@@ -146,6 +146,32 @@ class WorkspaceTest(unittest.TestCase):
             z.dispatchEvent(new Event('input')); z.dispatchEvent(new Event('change')); return 1;})()"""))
         self.assertAlmostEqual(self.studio.issue(ISSUE)["cover"]["crop"]["scale"], 1.5)
 
+    def test_03b_cover_composition_is_zoom_independent_and_overlay_is_optional(self):
+        """The cover keeps its A4 geometry at every screen zoom; the overlay is the administrator's choice."""
+        geometry = """JSON.stringify((function(){var s=document.querySelector('.cover-sheet .page').getBoundingClientRect();
+            return Array.from(document.querySelectorAll('.cover-sheet .cl, .cover-sheet .seal, .cover-sheet .badge'))
+              .map(function(n){var r=n.getBoundingClientRect();
+                return [(r.left-s.left)/s.width, (r.top-s.top)/s.height, r.width/s.width];});})())"""
+        self.ws.zoom.setCurrentText("100%")
+        wait_until(lambda: False, 400)
+        at_100 = json.loads(self.js(geometry))
+        self.assertGreater(len(at_100), 10)
+        for zoom in ("50%", "Fit page", "150%"):
+            self.ws.zoom.setCurrentText(zoom)
+            wait_until(lambda: False, 400)
+            for a, b in zip(at_100, json.loads(self.js(geometry))):
+                for u, v in zip(a, b):
+                    self.assertAlmostEqual(u, v, delta=0.002, msg=f"cover geometry changed at {zoom}")
+        self.ws.zoom.setCurrentText("100%")
+        wait_until(lambda: False, 300)
+        self.assertFalse(self.js("!!document.querySelector('.cover-sheet .shade')"), "no overlay by default")
+        self.rerender(lambda: self.js("""(function(){var c=document.querySelector('#ed-overlay'); c.checked=true;
+            c.dispatchEvent(new Event('change',{bubbles:true})); return 1;})()"""))
+        self.assertEqual(self.studio.issue(ISSUE)["cover"].get("overlay"), "subtle")
+        self.assertTrue(self.js("!!document.querySelector('.cover-sheet .shade')"))
+        self.rerender(self.ws.undo)
+        self.assertEqual(self.studio.issue(ISSUE)["cover"].get("overlay", "none"), "none")
+
     def test_04_vicar_rich_text_editing(self):
         # bold the first two words, then commit
         self.js("""(function(){var n=document.querySelector("[data-f='vicar_message/paragraphs/0']");

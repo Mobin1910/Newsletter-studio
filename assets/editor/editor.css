@@ -111,6 +111,15 @@ html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }
 .ed-cover-tools label { display: inline-flex; align-items: center; gap: 8px; color: var(--ed-fg-muted); font-weight: 500; }
 .ed-cover-tools input[type=range] { width: 120px; accent-color: var(--ed-accent); }
 .ed-cover-tools .ed-btn svg { width: 14px; height: 14px; fill: currentColor; }
+.ed-cover-tools input[type=checkbox] { accent-color: var(--ed-accent); margin: 0 2px 0 0; }
+/* a missing seal or title is shown where it belongs on the cover (never printed) */
+.cover-sheet .seal.ed-missing { background: rgba(255,255,255,0.10); border: 1.5px dashed rgba(255,255,255,0.75);
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; text-align: center; color: #fff; font: 500 8.5px/1.25 'EdUI', sans-serif; padding: 8px; }
+.cover-sheet .seal.ed-missing .inner { display: none; }
+.cover-sheet .seal.ed-missing .ed-btn { height: 20px; padding: 0 7px; font-size: 9px; }
+.cover-sheet .ed-cover-note { position: absolute; padding: 6px 10px; border-radius: var(--ed-r2);
+  border: 1.5px dashed rgba(255,255,255,0.75); color: #fff; font: 500 12px/1.3 'EdUI', sans-serif; }
 /* a warning about the artwork sits with the artwork's own tools, above them */
 .ed-cover-warn { position: absolute; left: 12pt; right: 12pt; bottom: calc(841.89pt - 486pt + 8px); padding: 8px 12px;
                  display: flex; gap: 8px; align-items: flex-start;

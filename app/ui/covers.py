@@ -19,11 +19,11 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import (QBrush, QColor, QFont, QFontDatabase, QImage, QLinearGradient, QPainter, QPainterPath,
+from PySide6.QtGui import (QBrush, QColor, QFont, QFontDatabase, QImage, QLinearGradient, QPainter,
                            QPen, QPixmap)
 
 from ..paths import assets_dir
-from ..render.cover import CoverCrop, artwork_geometry
+from ..render.cover import LAYOUT, CoverCrop, artwork_geometry, cap_height, compose
 
 PAGE_W, PAGE_H = 595.32, 841.92
 RATIO = PAGE_H / PAGE_W
@@ -137,56 +137,68 @@ def _font(family: str, size_pt: float, scale: float, weight: int = 400, spacing:
 
 
 def _cover_text(painter: QPainter, studio, record, scale: float, colour: str = "#ffffff") -> None:
-    meta = studio.meta(record)
-    ident = studio.profile().get("identity", {})
-    title = (ident.get("publication_title") or "Stephanian Koinonia").upper()
-    cover = _family("Poppins-Medium.ttf", "Sans Serif")
-    cover_regular = _family("Poppins-Regular.ttf", "Sans Serif")
-    serif = _family("Cinzel[wght].ttf", "Serif")
+    """The composed text, placed exactly where cover.py puts it on the printed page (same layout result)."""
+    families = {("KCover", 400): _family("Poppins-Regular.ttf", "Sans Serif"),
+                ("KCover", 500): _family("Poppins-Medium.ttf", "Sans Serif"),
+                ("KCover", 600): _family("Poppins-SemiBold.ttf", "Sans Serif"),
+                ("KCoverTitle", 700): _family("Cinzel[wght].ttf", "Serif")}
     painter.setPen(QColor(colour))
-    painter.setFont(_font(cover, 15, scale, 600))
-    painter.drawText(QPointF(21 * scale, (531 + 15) * scale), meta.cover_volume)
-    painter.setFont(_font(serif, 29, scale, 700, 0.4))
-    painter.drawText(QPointF(20 * scale, (551 + 31) * scale), title)
-    painter.setFont(_font(cover_regular, 18.5, scale))
-    painter.drawText(QPointF(21 * scale, (600 + 20) * scale), meta.cover_period)
+    for line in compose(studio.meta(record), studio.profile()).lines:
+        if line.icon:  # the icon badge, as a quiet tile (icons are too small to read in a thumbnail)
+            spec = LAYOUT["label"] if line.role == "label" else LAYOUT["contact"]
+            b = spec["badge"]
+            centre = line.baseline - cap_height(line.family, line.weight) * line.size / 2
+            painter.save()
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 56))
+            painter.drawRoundedRect(QRectF(line.icon_x * scale, (centre - b / 2) * scale, b * scale, b * scale),
+                                    b * 0.22 * scale, b * 0.22 * scale)
+            painter.restore()
+        painter.setFont(_font(families.get((line.family, line.weight), "Sans Serif"), line.size, scale, line.weight))
+        painter.drawText(QPointF(line.x * scale, line.baseline * scale), line.text)
 
 
 def _seal(painter: QPainter, studio, scale: float) -> None:
+    """The seal disc and the parish's own seal image, contained (never stretched or cropped)."""
     ident = studio.profile().get("identity", {})
     seal = studio.store.asset_path(ident.get("church_seal_asset", "")) if ident.get("church_seal_asset") else None
     if not seal:
         return
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(255, 255, 255, 72))
-    painter.drawEllipse(QRectF(13 * scale, 11 * scale, 120 * scale, 120 * scale))
     image = QImage(str(seal))
     if image.isNull():
         return
-    target = QRectF(38 * scale, 36 * scale, 70 * scale, 70 * scale)
-    clip = QPainterPath()
-    clip.addEllipse(target)
-    painter.save()
-    painter.setClipPath(clip)
-    painter.fillRect(target, QColor("#ffffff"))
-    painter.drawImage(target, image)
-    painter.restore()
+    s = LAYOUT["seal"]
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(255, 255, 255, 82))
+    painter.drawEllipse(QRectF(s["left"] * scale, s["top"] * scale, s["disc"] * scale, s["disc"] * scale))
+    inset = (s["disc"] - s["inner"]) / 2
+    painter.setBrush(QColor("#ffffff"))
+    painter.drawEllipse(QRectF((s["left"] + inset) * scale, (s["top"] + inset) * scale, s["inner"] * scale,
+                               s["inner"] * scale))
+    box = s["inner"] * s["fit"]
+    k = min(box / image.width(), box / image.height())
+    w, h = image.width() * k, image.height() * k
+    painter.drawImage(QRectF((s["left"] + (s["disc"] - w) / 2) * scale, (s["top"] + (s["disc"] - h) / 2) * scale,
+                             w * scale, h * scale), image)
 
 
 def _compose(studio, record, artwork: Path, px_w: int, px_h: int) -> QImage | None:
-    """The cover as cover.py lays it out: artwork crop, lower shade, seal, volume, title, quarter."""
+    """The cover as cover.py lays it out: artwork crop, optional overlay, seal and the composed text."""
     art = QImage(str(artwork))
     if art.isNull():
         return None
     image, painter, scale = _canvas(px_w, px_h)
-    crop = CoverCrop.from_dict((record.get("cover") or {}).get("crop"))
+    cover = record.get("cover") or {}
+    crop = CoverCrop.from_dict(cover.get("crop"))
     left, top, w, h = artwork_geometry(art.width(), art.height(), crop)
     painter.drawImage(QRectF(left * scale, top * scale, w * scale, h * scale), art)
-    shade_top = (PAGE_H - 470) * scale
-    gradient = QLinearGradient(0, shade_top, 0, px_h)
-    for stop, alpha in ((0.0, 0), (0.28, 140), (0.46, 230), (0.62, 255), (1.0, 255)):
-        gradient.setColorAt(stop, QColor(11, 10, 26, alpha))
-    painter.fillRect(QRectF(0, shade_top, px_w, px_h - shade_top), QBrush(gradient))
+    if cover.get("overlay") == "subtle":  # the same gentle overlay as the printed cover
+        comp_top = compose(studio.meta(record), studio.profile()).top
+        shade_top = max(comp_top - 90, PAGE_H * 0.45) * scale
+        gradient = QLinearGradient(0, shade_top, 0, px_h)
+        for stop, alpha in ((0.0, 0), (0.22, 20), (0.45, 56), (0.7, 92), (1.0, 115)):
+            gradient.setColorAt(stop, QColor(11, 10, 26, alpha))
+        painter.fillRect(QRectF(0, shade_top, px_w, px_h - shade_top), QBrush(gradient))
     _seal(painter, studio, scale)
     _cover_text(painter, studio, record, scale)
     painter.end()

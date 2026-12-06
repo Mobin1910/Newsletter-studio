@@ -573,6 +573,16 @@ class EditorSession:
             self.redo_stack.clear()
         return change
 
+    def set_cover_overlay(self, overlay: str) -> Change:
+        before = self._snapshot(("cover",))
+        warnings = self.studio.set_cover_overlay(self.issue_id, overlay)
+        label = "Turn on the readability overlay" if overlay == "subtle" else "Turn off the readability overlay"
+        change = Change(label, ("cover",), before, self._snapshot(("cover",)), list(warnings))
+        if change.before != change.after:
+            self.undo_stack.append(change)
+            self.redo_stack.clear()
+        return change
+
     def slot_warnings(self) -> dict[str, list[str]]:
         """Resolution warnings for every filled slot (shown on the page, never printed)."""
         out: dict[str, list[str]] = {}
@@ -580,10 +590,10 @@ class EditorSession:
         record = self.studio.issue(self.issue_id)
         cover = record.get("cover") or {}
         if cover.get("artwork"):
-            from ..render.cover import inspect_artwork
             path = self.studio.store.asset_path(cover["artwork"])
             if path and path.exists():
-                out["cover"] = list(inspect_artwork(path, CoverCrop.from_dict(cover.get("crop"))).warnings)
+                check, comp = self.studio.cover_check(record, path)
+                out["cover"] = list(check.warnings) + comp.warnings
         refs = {"seal": profile.get("identity", {}).get("church_seal_asset"),
                 "vicar_photo": profile.get("publication_assets", {}).get("vicar_photo"),
                 "vicar_signature": profile.get("publication_assets", {}).get("vicar_signature"),

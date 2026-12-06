@@ -69,7 +69,14 @@ def cover_art(path: Path, scene: str = "dawn", size=(1300, 1838), seed: int = 3)
     lit = _lerp(sun, (255, 230, 170), 0.5)
     for i in range(3):
         d.rectangle([bx + 22 + i * 42, by - 90, bx + 38 + i * 42, by - 50], fill=lit if scene in ("evening", "night") else _lerp(ground, sun, 0.25))
-    d.rectangle([0, h - int(h * 0.22), w, h], fill=ground)
+    # the artwork carries its own progressive dark gradient towards the bottom, as a cover brief asks for:
+    # the composed text sits on it, so the application never needs to add a band of its own
+    fade = Image.new("L", size)
+    start = int(h * 0.52)
+    for y in range(start, h):
+        t = (y - start) / (h - start)
+        fade.paste(int(255 * min(1.0, (t * t * (3 - 2 * t)) * 1.05)), (0, y, w, y + 1))
+    img = Image.composite(Image.new("RGB", size, _lerp(ground, (8, 8, 18), 0.55)), img, fade)
     # fine grain so it reads as a photograph, not a vector
     noise = Image.effect_noise(size, 18).convert("L").filter(ImageFilter.GaussianBlur(0.6))
     img = Image.blend(img, Image.merge("RGB", (noise, noise, noise)), 0.05)

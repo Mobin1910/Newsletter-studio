@@ -307,7 +307,8 @@ class SettingsDialog(QDialog):
         layout.addLayout(right, 1)
         self._set_dirty(False)
         page, _, section = start_tab.partition(":")
-        key = SECTION_TO_PAGE.get(section) or LEGACY_TABS.get(page) or (page if page in self.nav.keys else "church")
+        key = (SECTION_TO_PAGE.get(section) or (section if section in self.nav.keys else None) or LEGACY_TABS.get(page)
+               or (page if page in self.nav.keys else "church"))
         self.nav.select(key)
 
     # -- navigation
