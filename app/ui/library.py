@@ -201,7 +201,10 @@ class CoverCard(QWidget):
 
 
 def studio_has_pdf(entry: Entry) -> bool:
-    return entry.studio.final_pdf(entry.id) is not None
+    try:
+        return entry.studio.final_pdf(entry.id) is not None
+    except WorkflowError:  # the issue's folder was removed since the library was listed
+        return False
 
 
 class CoverGrid(QWidget):
@@ -600,6 +603,9 @@ class LibraryPage(QWidget):
         return [e for e in rows if e.matches(text)]
 
     def populate(self, reveal: bool = True) -> None:
+        if any(self.studio.store.load_issue(e.id) is None for e in self.entries):
+            self.refresh()  # an issue disappeared since the list was read (e.g. removed outside the app)
+            return
         rows = self.visible_entries()
         self.rows = [e.id for e in rows]
         width = self._content_width()

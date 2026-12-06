@@ -157,8 +157,11 @@ class LibraryStateTests(unittest.TestCase):
         self.assertEqual(APP.clipboard().text(), str(pdf.parent))
         self.assertIn("Folder path copied", lib._flash.text())
         # Edit: the published issue opens in the editor, keeping its PDF, status and palette history
+        # (the editor itself is exercised in test_ui_smoke; here only where Edit goes)
+        opened = []
+        window.open_issue = opened.append
         lib.open_entry(entry)
-        self.assertEqual(window.workspace.issue_id, "2026-Q4")
+        self.assertEqual(opened, ["2026-Q4"])
         after = s.issue("2026-Q4")
         self.assertEqual(after["status"], "historical")
         self.assertEqual(after["exports"][-1]["path"], str(pdf))
@@ -171,7 +174,8 @@ class LibraryStateTests(unittest.TestCase):
             button = QPushButton()
             lib.wire_open(button, draft, lib)
             button.click()
-            self.assertEqual(window.workspace.issue_id, "2027-Q1")
+            self.assertEqual(opened[-1], "2027-Q1")
+        window.start._debounce.stop()  # no refresh may fire after this test's data is gone
         window.close()
 
     def test_6_library_page_filters_and_search(self):
@@ -198,6 +202,7 @@ class LibraryStateTests(unittest.TestCase):
         self.assertEqual(lib.rows, ["2027-Q3"])
         lib.set_view("list")
         self.assertEqual(lib.views.currentWidget(), lib.list_host)
+        window.start._debounce.stop()  # no refresh may fire after this test's data is gone
         window.close()
 
 

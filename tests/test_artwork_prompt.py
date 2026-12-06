@@ -20,6 +20,14 @@ APP = QApplication.instance() or QApplication([])
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def dispose(dialog):
+    """Destroy a parentless dialog now, not at interpreter exit (after Qt's application is gone)."""
+    dialog.close()
+    dialog.deleteLater()
+    QApplication.sendPostedEvents(None, 0)
+    QApplication.processEvents()
+
+
 def pump(ms=200):
     loop = QEventLoop()
     QTimer.singleShot(ms, loop.quit)
@@ -99,7 +107,7 @@ class CopyTests(unittest.TestCase):
             dialog.show()
             pump()
             self.assertTrue(dialog.copy())
-            dialog.close()
+            dispose(dialog)
 
 
 class PreviewTests(unittest.TestCase):
@@ -128,7 +136,7 @@ class PreviewTests(unittest.TestCase):
         dialog.copy_btn.click()
         self.assertEqual(APP.clipboard().text(), dialog.text)
         self.assertEqual(dialog.status.text(), COPIED_MESSAGE)
-        dialog.close()
+        dispose(dialog)
 
     def test_clipboard_failure_offers_the_text_to_copy_by_hand(self):
         dialog = PromptDialog(clipboard=BrokenClipboard())
@@ -143,12 +151,12 @@ class PreviewTests(unittest.TestCase):
         dialog.select_btn.click()
         self.assertEqual(dialog.manual.textCursor().selectedText().replace(" ", "\n"),
                          dialog.manual.toPlainText())
-        dialog.close()
+        dispose(dialog)
         opened = PromptDialog(error="The clipboard did not accept the prompt.")
         opened.show()
         pump()
         self.assertTrue(opened.manual.isVisible())
-        opened.close()
+        dispose(opened)
 
     @staticmethod
     def _blocks(doc):
