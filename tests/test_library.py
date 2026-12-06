@@ -132,6 +132,48 @@ class LibraryStateTests(unittest.TestCase):
         self.assertEqual(_source(s, s.issue("2027-Q4"))[0], "artwork")
         self.assertFalse(cover_pixmap(s, s.issue("2027-Q4"), 120).isNull())
 
+    def test_7_open_offers_edit_or_view_and_copies_the_location(self):
+        """An issue with a final PDF: Open asks Edit or View; its PDF and folder paths can be copied."""
+        s = self.studio
+        record = s.issue("2026-Q4")  # the seeded record of the issue published before the app
+        self.assertEqual(record["status"], "historical")
+        pdf = self.dir / "published" / "Koinonia Oct-Dec 2026.pdf"
+        pdf.parent.mkdir(exist_ok=True)
+        pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+        record.setdefault("exports", []).append({"path": str(pdf), "time": "2026-12-06T10:00:00", "pages": 18})
+        s.store.save_issue(record)
+        window = MainWindow(s)
+        lib = window.start
+        lib.refresh()
+        entry = next(e for e in lib.entries if e.id == "2026-Q4")
+        menu = lib.open_menu(entry, lib)
+        labels = [a.text() for a in menu.actions() if a.text()]
+        self.assertEqual(labels[:2], ["Edit in Newsletter Studio", "View PDF"])
+        self.assertIn("Copy PDF file path", labels)
+        self.assertIn("Copy folder path", labels)
+        lib.copy_location(entry, folder=False)
+        self.assertEqual(APP.clipboard().text(), str(pdf))
+        lib.copy_location(entry, folder=True)
+        self.assertEqual(APP.clipboard().text(), str(pdf.parent))
+        self.assertIn("Folder path copied", lib._flash.text())
+        # Edit: the published issue opens in the editor, keeping its PDF, status and palette history
+        lib.open_entry(entry)
+        self.assertEqual(window.workspace.issue_id, "2026-Q4")
+        after = s.issue("2026-Q4")
+        self.assertEqual(after["status"], "historical")
+        self.assertEqual(after["exports"][-1]["path"], str(pdf))
+        for key in ("sources", "decisions", "manual_content", "corrections", "cover"):
+            self.assertIn(key, after)
+        # a draft has no menu: Open goes straight to the editor
+        draft = next(e for e in lib.entries if e.id == "2027-Q1")
+        if s.final_pdf("2027-Q1") is None:
+            from PySide6.QtWidgets import QPushButton
+            button = QPushButton()
+            lib.wire_open(button, draft, lib)
+            button.click()
+            self.assertEqual(window.workspace.issue_id, "2027-Q1")
+        window.close()
+
     def test_6_library_page_filters_and_search(self):
         window = MainWindow(self.studio)
         window.show_dashboard()

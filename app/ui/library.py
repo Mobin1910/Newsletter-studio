@@ -99,18 +99,16 @@ class CoverCard(QWidget):
         bar = QHBoxLayout(self.actions_bar)
         bar.setContentsMargins(0, 0, 0, 0)
         bar.setSpacing(6)
-        self.open_btn = QPushButton("Open" if entry.historical else "Continue editing" if entry.state == "draft" else "Open")
+        self.open_btn = QPushButton("Continue editing" if entry.state in ("draft", "ready") else "Open")
         self.open_btn.setObjectName("primary")
         self.open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_btn.clicked.connect(lambda: self.library.open_entry(entry))
+        self.library.wire_open(self.open_btn, entry, self)
         self.more_btn = QToolButton()
         self.more_btn.setObjectName("coveraction")
         self.more_btn.setIcon(icon("dots-three", T["fg.default"]))
         self.more_btn.setToolTip("More actions")
         self.more_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.more_btn.setMenu(self.library.actions_menu(entry, self.more_btn))
-        if entry.historical and not studio_has_pdf(entry):
-            self.open_btn.hide()
         bar.addWidget(self.open_btn)
         bar.addStretch()
         bar.addWidget(self.more_btn)
@@ -289,11 +287,10 @@ class IssueRow(QFrame):
         date = QLabel(entry.date_label)
         date.setObjectName("faint")
         lay.addWidget(date, 1)
-        if not (entry.historical and not studio_has_pdf(entry)):
-            open_btn = QPushButton("Open")
-            open_btn.setObjectName("rowaction")
-            open_btn.clicked.connect(lambda: library.open_entry(entry))
-            lay.addWidget(open_btn)
+        open_btn = QPushButton("Open")
+        open_btn.setObjectName("rowaction")
+        library.wire_open(open_btn, entry, self)
+        lay.addWidget(open_btn)
         more = QToolButton()
         more.setIcon(icon("dots-three", T["fg.muted"]))
         more.setToolTip("More actions")
@@ -799,10 +796,12 @@ class LibraryPage(QWidget):
         pdf_ok = studio_has_pdf(entry)
         a = lambda glyph, text, slot, enabled=True: (menu.addAction(icon(glyph, T["fg.muted"], 16), text, slot)
                                                     .setEnabled(enabled))
-        if not entry.historical:
-            a("pencil-simple", "Continue editing" if entry.state in ("draft", "ready") else "Open issue",
-              lambda: self.open_entry(entry))
+        a("pencil-simple", "Continue editing" if entry.state in ("draft", "ready") else "Edit in Newsletter Studio",
+          lambda: self.open_entry(entry))
         a("eye", "View final PDF", lambda: self._view_pdf(entry), pdf_ok)
+        if pdf_ok:
+            a("copy", "Copy PDF file path", lambda: self.copy_location(entry, folder=False))
+            a("folder-open", "Copy folder path", lambda: self.copy_location(entry, folder=True))
         a("download-simple", "Export another copy…", lambda: self._export_copy(entry), pdf_ok)
         a("share-network", "Share…", lambda: self._share(entry), pdf_ok)
         menu.addSeparator()
@@ -822,11 +821,62 @@ class LibraryPage(QWidget):
         if isinstance(card, CoverCard) and not card.underMouse():
             card.driver.to(0.0)
 
+    def open_menu(self, entry: Entry, parent: QWidget) -> QMenu:
+        """Open, for an issue with a final PDF: edit it in the workspace, or view the PDF; or copy where it is."""
+        menu = QMenu(parent)
+        menu.addAction(icon("pencil-simple", T["fg.muted"], 16), "Edit in Newsletter Studio",
+                       lambda: self.open_entry(entry))
+        menu.addAction(icon("eye", T["fg.muted"], 16), "View PDF", lambda: self._view_pdf(entry))
+        menu.addSeparator()
+        menu.addAction(icon("copy", T["fg.muted"], 16), "Copy PDF file path",
+                       lambda: self.copy_location(entry, folder=False))
+        menu.addAction(icon("folder-open", T["fg.muted"], 16), "Copy folder path",
+                       lambda: self.copy_location(entry, folder=True))
+        return menu
+
+    def wire_open(self, button: QPushButton, entry: Entry, owner: QWidget) -> None:
+        """Drafts open straight into the editor; an issue with a final PDF asks: edit, or view."""
+        if studio_has_pdf(entry):
+            button.clicked.connect(lambda *_: self.open_menu(entry, owner).popup(
+                button.mapToGlobal(button.rect().bottomLeft())))
+        else:
+            button.clicked.connect(lambda *_: self.open_entry(entry))
+
     def open_entry(self, entry: Entry) -> None:
+        """Edit the issue in the workspace (an issue published before the app becomes editable first)."""
         if entry.historical:
-            self._view_pdf(entry)
-            return
+            self.studio.prepare_for_editing(entry.id)
         self.window.open_issue(entry.id)
+
+    def copy_location(self, entry: Entry, folder: bool) -> None:
+        pdf = self.studio.final_pdf(entry.id)
+        if pdf is None:
+            return
+        text = str(pdf.parent if folder else pdf)
+        clipboard = QApplication.clipboard()
+        clipboard.setText(text)
+        if clipboard.text() == text:
+            self.flash(("Folder path copied: " if folder else "PDF path copied: ") + text)
+        else:
+            show_error(self, "Could not copy", f"The clipboard did not accept the path. It is:\n\n{text}")
+
+    def flash(self, text: str) -> None:
+        """A short confirmation at the foot of the library."""
+        if not hasattr(self, "_flash"):
+            self._flash = QLabel(self)
+            self._flash.setObjectName("flash")
+            self._flash.setStyleSheet(f"QLabel#flash {{ background:{T['fg.default']}; color:#ffffff; "
+                                      "border-radius:6px; padding:8px 14px; }")
+            self._flash_timer = QTimer(self)
+            self._flash_timer.setSingleShot(True)
+            self._flash_timer.timeout.connect(self._flash.hide)
+        self._flash.setText(text)
+        self._flash.adjustSize()
+        self._flash.setMaximumWidth(self.width() - 80)
+        self._flash.move((self.width() - self._flash.width()) // 2, self.height() - self._flash.height() - 28)
+        self._flash.show()
+        self._flash.raise_()
+        self._flash_timer.start(3200)
 
     def _view_pdf(self, entry: Entry) -> None:
         pdf = self.studio.final_pdf(entry.id)

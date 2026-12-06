@@ -220,6 +220,13 @@ class Studio:
         self.store.save_issue(record)
         return record
 
+    def prepare_for_editing(self, issue_id: str) -> dict[str, Any]:
+        """Make any issue editable in the workspace, including one published before the app (a PDF record):
+        its working fields are created empty; its PDF, palette history and status are kept."""
+        record = self.issue(issue_id)
+        return self.create_issue(int(record["year"]), int(record["quarter"]), int(record["volume"]),
+                                 record.get("title", ""))
+
     def issue(self, issue_id: str) -> dict[str, Any]:
         record = self.store.load_issue(issue_id)
         if record is None:
