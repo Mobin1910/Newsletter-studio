@@ -793,7 +793,7 @@ class Workspace(QWidget):
         spec = SLOTS.get(slot.split("/")[0])
         if path is None:
             path, _ = QFileDialog.getOpenFileName(self, spec.label if spec else "Choose an image", "",
-                                                  "Images (*.png *.jpg *.jpeg *.webp *.bmp)")
+                                                  "Images (*.png *.jpg *.jpeg *.webp *.bmp *.svg)")
         if not path:
             return
         try:

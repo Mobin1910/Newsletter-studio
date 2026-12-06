@@ -171,9 +171,9 @@ class CoverTests(unittest.TestCase):
     # 7. icons are the bundled Phosphor vectors, inline, one style
     def test_07_icons_are_drawn_by_code(self):
         _css, body = cover_parts(ISSUE, self.profile, self.art, CoverCrop(), self.store.asset_path, "")
-        for name in ("church", "house-line", "globe-simple", "envelope-simple", "phone"):
+        for name in ("church", "parsonage", "website", "email", "phone"):
             path_data = re.search(r" d=\"([^\"]+)\"", (ICONS / f"{name}.svg").read_text()).group(1)
-            self.assertIn(path_data, body, f"{name} drawn from the bundled Phosphor SVG")
+            self.assertIn(path_data, body, f"{name} drawn from the bundled cover icon")
         self.assertEqual(body.count("<svg class='ic'"), 5)
         for glyph in ("☎", "✉", "🌐", "⌂", "📞", "&#"):
             self.assertNotIn(glyph, body)
@@ -351,6 +351,60 @@ class CoverTests(unittest.TestCase):
         h = h.replace(d.resolve().as_uri(), "file:///WORK").replace(str(d.resolve()), "/WORK")  # where it runs
         self.assertEqual(hashlib.sha256(h.encode()).hexdigest(), BODY_HASH,
                          "the interior pages' markup changed; if that was intended, update BODY_HASH")
+
+
+class VectorSealTests(unittest.TestCase):
+    """A seal supplied as SVG prints as vectors, in proportion; unsafe SVGs are refused."""
+
+    SHIELD = ("<svg width='164' height='200' viewBox='0 0 164 200' xmlns='http://www.w3.org/2000/svg'>"
+              "<path d='M82 0 L164 30 L150 140 Q82 200 82 200 Q14 170 0 140 L0 30 Z' fill='#c62828'/>"
+              "<path d='M72 40h20v40h30v20h-30v60h-20v-60h-30v-20h30z' fill='#fff'/></svg>")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.store = AppStore(self.dir / "data")
+        self.profile = synthetic_profile(self.store, self.dir)
+        seal = self.dir / "seal.svg"
+        seal.write_text(self.SHIELD, encoding="utf-8")
+        self.profile["identity"]["church_seal_asset"] = self.store.import_asset(seal, "seal")
+        self.art = make_artwork(self.dir / "art.png")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_svg_seal_is_contained_in_proportion_and_printed_as_vectors(self):
+        _css, body = cover_parts(ISSUE, self.profile, self.art, CoverCrop(), self.store.asset_path, "")
+        w, h = (float(x) for x in re.search(r"<div class='seal'>.*?<img[^>]*style='width:([\d.]+)pt;height:([\d.]+)pt",
+                                            body).groups())
+        self.assertAlmostEqual(w / h, 164 / 200, places=2)
+        self.assertLessEqual(h, LAYOUT["seal"]["inner"] * LAYOUT["seal"]["fit"] + 0.01)
+        pdf = render_cover_preview(ISSUE, self.profile, self.art, CoverCrop(), self.store.asset_path,
+                                   self.dir / "cover.pdf", self.dir / "work")
+        page = pypdf.PdfReader(str(pdf)).pages[0]
+        images = CoverTests._images(None, page)
+        self.assertEqual(len(images), 1, "only the artwork is a picture: the SVG seal is drawn as vectors")
+
+    def test_unsafe_svgs_are_refused(self):
+        from app.core.vector_image import svg_problems
+        from app.editor.model import SLOTS, EditError, image_warnings
+        cases = {"script": "<svg viewBox='0 0 10 10'><script>alert(1)</script></svg>",
+                 "handler": "<svg viewBox='0 0 10 10' onload='x()'><rect width='10' height='10'/></svg>",
+                 "external": "<svg viewBox='0 0 10 10'><image href='https://example.org/x.png'/></svg>",
+                 "html": "<svg viewBox='0 0 10 10'><foreignObject><div/></foreignObject></svg>"}
+        for name, text in cases.items():
+            path = self.dir / f"{name}.svg"
+            path.write_text(text, encoding="utf-8")
+            self.assertTrue(svg_problems(path), name)
+            with self.assertRaises(EditError, msg=name):
+                image_warnings(path, SLOTS["seal"])
+        ok = self.dir / "ok.svg"
+        ok.write_text(self.SHIELD, encoding="utf-8")
+        self.assertEqual(image_warnings(ok, SLOTS["seal"]), (164, 200, []), "a vector needs no resolution warning")
+        bundled = sorted(ICONS.glob("*.svg"))
+        self.assertEqual(len(bundled), 5)
+        for icon in bundled:
+            self.assertEqual(svg_problems(icon), [], icon.name)
 
 
 if __name__ == "__main__":

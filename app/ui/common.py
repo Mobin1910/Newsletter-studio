@@ -176,7 +176,7 @@ class AssetField(QWidget):
     """Pick an image; it is copied into the application's managed asset store."""
     changed = Signal(str)
 
-    def __init__(self, studio, kind: str, caption: str, filters: str = "Images (*.png *.jpg *.jpeg *.webp *.bmp)",
+    def __init__(self, studio, kind: str, caption: str, filters: str = "Images (*.png *.jpg *.jpeg *.webp *.bmp *.svg)",
                  preview_size: int = 90, parent=None):
         super().__init__(parent)
         self.studio, self.kind, self.filters = studio, kind, filters

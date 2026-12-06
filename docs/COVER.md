@@ -50,10 +50,17 @@ twice.
   nothing in its place.
 
 **Icons**
-- Phosphor (regular weight) SVGs bundled in `assets/ui/icons`: `church`, `house-line`, `globe-simple`,
-  `envelope-simple` and `phone`.
-- Drawn inline in white on a quiet rounded badge, so they print as vectors.
-- No emoji, Unicode symbols or pictures.
+- The cover's own icon set: `assets/cover/icons/` holds church, parsonage, website, email and phone. They
+  were supplied with the cover design, and each SVG includes its translucent rounded badge.
+- Drawn inline at the badge sizes in `LAYOUT` (23 pt beside the labels, 15.5 pt in the contact strip), so
+  they print as vectors.
+- No emoji, Unicode symbols or pictures. To restyle them, replace the files and keep their names.
+
+**Vector seals**
+- The seal may be an SVG (Settings › Publication identity) as well as PNG, JPEG, WebP or BMP. An SVG prints
+  as vectors, sharp at any size.
+- An SVG with scripts, event handlers, embedded HTML or references to other files or sites is refused when
+  it is chosen.
 
 **Readability**
 - The artwork is expected to darken towards the bottom on its own; the brief for generating artwork asks
@@ -73,7 +80,8 @@ twice.
   | Artwork | fills the page |
   | Seal | comes from the asset at full resolution, in proportion |
   | Data sources | the title, issue data, addresses and contacts come from the stored data, with no parish data in the code |
-  | Icons | are the bundled vectors; the PDF contains only two pictures (the artwork and the seal) |
+  | Icons | are the bundled vectors; the PDF contains only two pictures (the artwork and a raster seal) |
+| Vector seals | an SVG seal is drawn as vectors, in proportion; an unsafe SVG is refused |
   | Longer content | long titles, addresses and contact lists never overlap or leave the page |
   | Missing states | a missing seal or title is handled |
   | Editor and PDF | the browser layout and the printed PDF match `compose()` within 1 pt |

@@ -31,6 +31,7 @@ from PIL import Image
 
 from ..core import richtext
 from ..core.parish_profile import LIST_FIELDS
+from ..core.vector_image import is_svg, svg_problems, svg_size
 from ..render.cover import CoverCrop
 from ..render.sections import display
 
@@ -81,7 +82,7 @@ SLOTS = {
     "app_qr": SlotSpec("app_qr", "Directory app QR code", "annual", "parish_directory_app", 92, 92, qr=True),
 }
 APP_QR_LABELS = ("App Store", "Google Play")
-IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".svg")
 MIN_DPI = 150
 
 
@@ -132,7 +133,19 @@ def _set(container: Any, parts: list[str], value: Any) -> None:
 def image_warnings(path: Path, spec: SlotSpec) -> tuple[int, int, list[str]]:
     """Validate an image for a slot; return (width px, height px, warnings). Raises EditError if unreadable."""
     if path.suffix.lower() not in IMAGE_SUFFIXES:
-        raise EditError(f"{path.name} is not a supported image. Use PNG, JPEG, WebP or BMP.")
+        raise EditError(f"{path.name} is not a supported image. Use PNG, JPEG, WebP, BMP or SVG.")
+    if is_svg(path):  # a vector: sharp at any size, so only safety and proportions matter
+        problems = svg_problems(path)
+        if problems:
+            raise EditError(f"{path.name} cannot be used: " + "; ".join(problems) + ".")
+        try:
+            w, h = svg_size(path)
+        except ValueError as exc:
+            raise EditError(str(exc)) from exc
+        warnings = []
+        if spec.qr and abs(w - h) > max(w, h) * 0.08:
+            warnings.append("A QR code should be square; this image will be letter-boxed.")
+        return round(w), round(h), warnings
     try:
         with Image.open(path) as im:
             im.verify()

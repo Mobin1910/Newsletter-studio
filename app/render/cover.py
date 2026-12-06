@@ -7,7 +7,7 @@ Two independent layers:
    carries no text or branding.
 2. **Composition**: the church seal (from Parish Settings), volume, publication
    title, quarter and year (issue metadata), church and parsonage addresses and
-   the contact strip (parish profile), with Phosphor icons drawn as vectors.
+   the contact strip (parish profile), with the cover's own icons drawn as vectors.
 
 ``LAYOUT`` is the one specification of the composition, in PDF points on the
 A4 page (595.32 × 841.92, origin top-left, as the print pipeline uses).
@@ -33,6 +33,7 @@ from typing import Any, Mapping
 from PIL import Image
 
 from ..core.issue_metadata import IssueMetadata
+from ..core.vector_image import image_size
 from ..paths import assets_dir
 
 e = html.escape
@@ -48,16 +49,16 @@ LAYOUT: dict[str, Any] = {
     "title": {"family": "KCoverTitle", "weight": 700, "size": 32.0, "min": 22.0, "wrap_min": 18.0,
               "leading": 1.12},
     "period": {"family": "KCover", "weight": 400, "size": 20.5},
-    "label": {"family": "KCover", "weight": 400, "size": 18.0, "badge": 23.0, "icon": 15.0, "gap": 9.0},
+    "label": {"family": "KCover", "weight": 400, "size": 18.0, "badge": 23.0, "gap": 9.0},
     "address": {"family": "KCover", "weight": 400, "size": 13.0, "leading": 18.0},
     "columns": {"right_x": 297.5, "gutter": 18.0},
-    "contact": {"family": "KCover", "weight": 400, "size": 11.0, "badge": 15.5, "icon": 10.0, "gap": 4.5,
+    "contact": {"family": "KCover", "weight": 400, "size": 11.0, "badge": 15.5, "gap": 4.5,
                 "row": 21.0, "min_space": 16.0},
     "contact_baseline": 791.0,      # baseline of the bottom contact row
     # baseline-to-baseline distances, measured on the reference cover
     "gaps": {"contact_to_address": 45.0, "address_to_label": 30.0, "label_to_period": 57.0,
              "period_to_title": 37.0, "title_to_vol": 40.0, "no_address_period_to_contact": 70.0},
-    "colours": {"text": "#ffffff", "badge": "rgba(255,255,255,0.22)", "seal_disc": "rgba(255,255,255,0.32)",
+    "colours": {"text": "#ffffff", "seal_disc": "rgba(255,255,255,0.32)",
                 "seal_inner": "#ffffff", "page": "#0b0a1a"},
 }
 
@@ -69,9 +70,10 @@ FONT_FILES = {  # (family, weight) -> bundled file used for measuring
     ("KCover", 400): "Poppins-Regular.ttf", ("KCover", 500): "Poppins-Medium.ttf",
     ("KCover", 600): "Poppins-SemiBold.ttf", ("KCoverTitle", 700): "Cinzel[wght].ttf",
 }
-ICON_DIR = assets_dir() / "ui" / "icons"
-LABEL_ICONS = {"church": "church", "parsonage": "house-line"}
-CONTACT_ICONS = {"website": "globe-simple", "email": "envelope-simple", "phone": "phone"}
+# The cover's own icon set (assets/cover/icons): each SVG includes its translucent badge.
+ICON_DIR = assets_dir() / "cover" / "icons"
+LABEL_ICONS = {"church": "church", "parsonage": "parsonage"}
+CONTACT_ICONS = {"website": "website", "email": "email", "phone": "phone"}
 
 
 # ---------------------------------------------------------------------------- artwork placement
@@ -239,7 +241,7 @@ class TextLine:
     family: str
     weight: int
     width: float
-    icon: str = ""       # Phosphor icon drawn before the text (labels, contacts)
+    icon: str = ""       # cover icon (with its badge) drawn before the text (labels, contacts)
     icon_x: float = 0.0
     data: str = ""       # what this line shows, for the editor (e.g. "identity.publication_title")
 
@@ -388,13 +390,18 @@ def compose(issue: IssueMetadata, profile: Mapping[str, Any]) -> Composition:
 # ---------------------------------------------------------------------------- markup
 @functools.lru_cache(maxsize=None)
 def _icon_source(name: str) -> str:
-    return (ICON_DIR / f"{name}.svg").read_text(encoding="utf-8").replace("currentColor", "#ffffff")
+    import re
+    svg = (ICON_DIR / f"{name}.svg").read_text(encoding="utf-8")
+    svg = re.sub(r"<\?xml[^>]*>", "", svg).strip()
+    # ids are made unique per icon, so several inline icons on one page never share a clip path
+    return re.sub(r"(id=\"|url\(#)([A-Za-z0-9_-]+)", lambda m: f"{m.group(1)}cov-{name}-{m.group(2)}", svg)
 
 
-def icon_svg(name: str, style: str = "") -> str:
-    """A bundled Phosphor icon (regular weight) as inline SVG, white; it prints as vectors."""
-    attrs = "class='ic' aria-hidden='true'" + (f" style='{style}'" if style else "")
-    return _icon_source(name).replace("<svg ", f"<svg {attrs} ", 1)
+def icon_svg(name: str, size: float) -> str:
+    """A cover icon (with its badge) as inline SVG at ``size`` points; it prints as vectors."""
+    import re
+    svg = re.sub(r'\s(width|height)="[^"]*"', "", _icon_source(name), count=2)
+    return svg.replace("<svg", f"<svg class='ic' aria-hidden='true' style='width:{size}pt;height:{size}pt'", 1)
 
 
 def _ring_text(top: str, bottom: str, size: float) -> str:
@@ -440,8 +447,7 @@ def _seal_markup(seal: Path | None, ident: Mapping[str, Any], editor: bool) -> s
                 "<span>Church seal missing.<br>Add it in Settings › Publication identity.</span>"
                 "<button type='button' class='ed-btn' data-act='profile' data-section='publication'>Open settings</button>"
                 "</div>")
-    with Image.open(seal) as im:
-        w, h = im.size
+    w, h = image_size(seal)  # pixels, or the SVG's own units: only the proportions matter
     box = s["inner"] * s["fit"]
     k = min(box / w, box / h)  # contain: never stretched, never cropped
     iw, ih = w * k, h * k
@@ -483,8 +489,8 @@ html, body {{ margin: 0; padding: 0; }}
 .ring text {{ fill: {C['text']}; font-family: 'KCover'; font-weight: 600; letter-spacing: 1.2px; }}
 .cl {{ position: absolute; white-space: pre; line-height: 1; margin: 0; }}
 .cl.title {{ font-family: 'KCoverTitle', 'KCover'; }}
-.badge {{ position: absolute; border-radius: 22%; background: {C['badge']}; }}
-.badge .ic {{ position: absolute; display: block; }}
+.badge {{ position: absolute; }}
+.badge .ic {{ display: block; }}
 """
     parts = ["<div class='page'>"]
     if artwork is not None:
@@ -505,10 +511,9 @@ html, body {{ margin: 0; padding: 0; }}
         if ln.icon:
             spec = L["label"] if ln.role == "label" else L["contact"]
             centre = ln.baseline - cap_height(ln.family, ln.weight) * ln.size / 2  # centred on the capitals
-            b, i = spec["badge"], spec["icon"]
-            glyph = icon_svg(ln.icon, f"left:{(b - i) / 2:.2f}pt;top:{(b - i) / 2:.2f}pt;width:{i}pt;height:{i}pt")
+            b = spec["badge"]
             parts.append(f"<div class='badge' style='left:{ln.icon_x:.2f}pt;top:{centre - b / 2:.2f}pt;"
-                         f"width:{b}pt;height:{b}pt'>{glyph}</div>")
+                         f"width:{b}pt;height:{b}pt'>{icon_svg(ln.icon, b)}</div>")
     parts.append("</div>")
     return css, "".join(parts)
 
