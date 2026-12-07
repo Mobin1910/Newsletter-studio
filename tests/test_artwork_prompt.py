@@ -64,15 +64,16 @@ class PromptFileTests(unittest.TestCase):
             os.chdir(here)
         self.assertTrue(text.startswith("# Church Newsletter Cover Artwork Generator\n"))
         self.assertIn("**1. What is the theme of the quarter?**", text)
-        self.assertIn("| 76–100% | Maintain a consistent near-solid dark background |", text)
+        self.assertIn("| 74–100% | Consistent, near-solid deep plum-black background |", text)
         self.assertIn("`#0E0717`", text)
-        for heading in ("## 1. First interaction", "## 6. Critical requirement: bottom gradient",
-                        "## 9. Strict exclusion: no publication elements", "## 11. Final generation"):
+        for heading in ("## 1. First interaction: ask for two things",
+                        "## 5. Critical requirement: large, visible bottom gradient",
+                        "## 8. Strictly no publication elements", "## 10. Generate the final image"):
             self.assertIn(heading, text)
-        self.assertTrue(text.rstrip().endswith("belong to the publishing application, not the generated image."))
+        self.assertTrue(text.rstrip().endswith("the publication information that will be added separately.**"))
 
     def test_the_prompt_text_lives_only_in_the_markdown_file(self):
-        sample = "Do not generate an image until the user has supplied both answers."
+        sample = "Do not generate the image until both have been supplied."
         for folder in ("app", "assets/editor"):
             for path in (ROOT / folder).rglob("*"):
                 if path.suffix in (".py", ".js", ".css", ".html") and path.is_file():
@@ -118,9 +119,9 @@ class PreviewTests(unittest.TestCase):
         pump(300)
         self.assertEqual(dialog.text, PROMPT_FILE.read_text(encoding="utf-8"), "the same file the copy uses")
         shown = dialog.browser.toPlainText()
-        for line in ("Church Newsletter Cover Artwork Generator", "Zone E: bottom contact information",
-                     "Image height", "Maintain a consistent near-solid dark background",
-                     "The final output must be one full-page background artwork only."):
+        for line in ("Church Newsletter Cover Artwork Generator", "Contact zone: approximately 92–99% height",
+                     "Image height", "Consistent, near-solid deep plum-black background",
+                     "Final output: one full-page portrait background image."):
             self.assertIn(line, shown)
         doc = dialog.browser.document()
         headings = [b.text() for b in self._blocks(doc) if b.blockFormat().headingLevel()]

@@ -86,7 +86,7 @@ def _resource_check() -> dict:
     try:
         text = prompt.read_text(encoding="utf-8")
         found["cover_prompt"] = {"ok": text.startswith("# Church Newsletter Cover Artwork Generator")
-                                 and "| Image height | Required visual treatment |" in text,
+                                 and "| Image height | Required appearance |" in text,
                                  "bytes": len(text.encode("utf-8")),
                                  "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
     except OSError as exc:
