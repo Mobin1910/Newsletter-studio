@@ -1,62 +1,208 @@
 {
   "schema_version": 2,
-  "description": "Canonical section inventory and publication order. 'starts_new_page' follows the Koinonia layout: sections with false continue on the same page as the previous printed section (e.g. New Members under Newborn Babies). Directory sections form one continuous table under the CONTACT DETAILS title.",
+  "description": "Canonical section inventory and publication order. A section starts a new page unless the section printed immediately before it is listed in 'continues_after' (e.g. New Members continues under Newborn Babies; if Newborn Babies is omitted, New Members starts its own page). Sections with render_group 'directory' form one continuous table under the CONTACT DETAILS title.",
   "sections": [
-    {"id": "vicar_message", "title": "Vicar's Message", "source": "issue", "data_key": "vicar_message", "order": 10,
-     "starts_new_page": true, "optional": false,
-     "sources_checked": "Workbook sheet \"Vicar's Message\"; supporting documents assigned to Vicar's Message"},
-    {"id": "secretary_desk", "title": "Secretary's Desk", "source": "issue", "data_key": "secretary_desk", "order": 20,
-     "starts_new_page": true,
-     "sources_checked": "Workbook sheet \"Secretary's Desk\"; supporting documents assigned to Secretary's Desk",
-     "subsections": [
-       {"id": "baptism", "title": "Baptism", "data_key": "baptism"},
-       {"id": "holy_matrimony", "title": "Holy Matrimony", "data_key": "holy_matrimony"},
-       {"id": "obituary", "title": "Obituary", "data_key": "obituary"}
-     ]},
-    {"id": "newborn_babies", "title": "Newborn Babies", "source": "issue", "data_key": "newborn_babies", "order": 30,
-     "starts_new_page": true,
-     "sources_checked": "Workbook sheet \"Newborn Babies\"; supporting documents assigned to Newborn Babies"},
-    {"id": "new_members", "title": "New Members", "source": "issue", "data_key": "new_members", "order": 40,
-     "starts_new_page": false,
-     "sources_checked": "Workbook sheet \"New Members\"; supporting documents assigned to New Members"},
-    {"id": "major_upcoming_events", "title": "Major Upcoming Events", "source": "issue", "data_key": "major_upcoming_events", "order": 50,
-     "starts_new_page": true,
-     "sources_checked": "Workbook sheet \"Major Upcoming Events\"; supporting documents assigned to Major Upcoming Events"},
-    {"id": "lectionary", "title": "Lectionary", "source": "issue", "data_key": "lectionary", "order": 60,
-     "starts_new_page": true, "optional": false,
-     "sources_checked": "Workbook sheet \"Lectionary\""},
-    {"id": "area_wise_prayer_meetings", "title": "Area Wise Prayer Meetings", "source": "issue", "data_key": "area_wise_prayer_meetings", "order": 70,
-     "starts_new_page": true,
-     "sources_checked": "Workbook sheet \"Area Wise Prayer Meeting\""},
-    {"id": "birthdays", "title": "Birthdays", "source": "issue", "data_key": "birthdays", "order": 80,
-     "starts_new_page": true,
-     "sources_checked": "Workbook sheet \"Birthdays\""},
-    {"id": "marriage_anniversaries", "title": "Marriage Anniversaries", "source": "issue", "data_key": "marriage_anniversaries", "order": 90,
-     "starts_new_page": false,
-     "sources_checked": "Workbook sheet \"Marriage Anniversaries\""},
-    {"id": "contact_details", "title": "Contact Details", "source": "parish", "data_key": "contacts", "order": 100,
-     "starts_new_page": true,
-     "content_keys": ["church_address", "parsonage_address", "phone_numbers", "official_email", "website"],
-     "sources_checked": "Parish Settings > Addresses and contacts"},
-    {"id": "office_bearers", "title": "Office Bearers", "source": "parish", "data_key": "leadership.office_bearers", "order": 110,
-     "starts_new_page": false,
-     "sources_checked": "Parish Settings > Office bearers"},
-    {"id": "organisations", "title": "Organisations", "source": "parish", "data_key": "organisations", "order": 120,
-     "starts_new_page": false,
-     "sources_checked": "Parish Settings > Organisations"},
-    {"id": "prayer_groups_directory", "title": "Prayer Groups", "source": "parish", "data_key": "prayer_groups", "order": 130,
-     "starts_new_page": false,
-     "sources_checked": "Parish Settings > Prayer groups"},
-    {"id": "fellowships", "title": "Fellowships", "source": "parish", "data_key": "fellowships", "order": 140,
-     "starts_new_page": false,
-     "sources_checked": "Parish Settings > Fellowships"},
-    {"id": "giving_details", "title": "UPI and Bank Details", "source": "parish", "data_key": "payments", "order": 150,
-     "starts_new_page": true,
-     "content_keys": ["upi_id", "bank_name", "branch", "account_name", "account_number", "ifsc", "qr_asset"],
-     "sources_checked": "Parish Settings > Payment and giving"},
-    {"id": "parish_directory_app", "title": "Parish Directory App", "source": "parish", "data_key": "directory_app", "order": 160,
-     "starts_new_page": false,
-     "content_keys": ["member_login_url", "instructions", "qr_assets", "panel_asset", "store_links"],
-     "sources_checked": "Parish Settings > Parish Directory App"}
+    {
+      "id": "vicar_message",
+      "title": "Vicar's Message",
+      "source": "issue",
+      "data_key": "vicar_message",
+      "order": 10,
+      "optional": false,
+      "sources_checked": "Workbook sheet \"Vicar's Message\"; supporting documents assigned to Vicar's Message"
+    },
+    {
+      "id": "secretary_desk",
+      "title": "Secretary's Desk",
+      "source": "issue",
+      "data_key": "secretary_desk",
+      "order": 20,
+      "sources_checked": "Workbook sheet \"Secretary's Desk\"; supporting documents assigned to Secretary's Desk",
+      "subsections": [
+        {
+          "id": "baptism",
+          "title": "Baptism",
+          "data_key": "baptism"
+        },
+        {
+          "id": "holy_matrimony",
+          "title": "Holy Matrimony",
+          "data_key": "holy_matrimony"
+        },
+        {
+          "id": "obituary",
+          "title": "Obituary",
+          "data_key": "obituary"
+        }
+      ]
+    },
+    {
+      "id": "newborn_babies",
+      "title": "Newborn Babies",
+      "source": "issue",
+      "data_key": "newborn_babies",
+      "order": 30,
+      "sources_checked": "Workbook sheet \"Newborn Babies\"; supporting documents assigned to Newborn Babies"
+    },
+    {
+      "id": "new_members",
+      "title": "New Members",
+      "source": "issue",
+      "data_key": "new_members",
+      "order": 40,
+      "sources_checked": "Workbook sheet \"New Members\"; supporting documents assigned to New Members",
+      "continues_after": [
+        "newborn_babies"
+      ]
+    },
+    {
+      "id": "major_upcoming_events",
+      "title": "Major Upcoming Events",
+      "source": "issue",
+      "data_key": "major_upcoming_events",
+      "order": 50,
+      "sources_checked": "Workbook sheet \"Major Upcoming Events\"; supporting documents assigned to Major Upcoming Events"
+    },
+    {
+      "id": "lectionary",
+      "title": "Lectionary",
+      "source": "issue",
+      "data_key": "lectionary",
+      "order": 60,
+      "optional": false,
+      "sources_checked": "Workbook sheet \"Lectionary\""
+    },
+    {
+      "id": "area_wise_prayer_meetings",
+      "title": "Area Wise Prayer Meetings",
+      "source": "issue",
+      "data_key": "area_wise_prayer_meetings",
+      "order": 70,
+      "sources_checked": "Workbook sheet \"Area Wise Prayer Meeting\""
+    },
+    {
+      "id": "birthdays",
+      "title": "Birthdays",
+      "source": "issue",
+      "data_key": "birthdays",
+      "order": 80,
+      "sources_checked": "Workbook sheet \"Birthdays\""
+    },
+    {
+      "id": "marriage_anniversaries",
+      "title": "Marriage Anniversaries",
+      "source": "issue",
+      "data_key": "marriage_anniversaries",
+      "order": 90,
+      "sources_checked": "Workbook sheet \"Marriage Anniversaries\"",
+      "continues_after": [
+        "birthdays"
+      ]
+    },
+    {
+      "id": "contact_details",
+      "title": "Contact Details",
+      "source": "parish",
+      "data_key": "contacts",
+      "order": 100,
+      "content_keys": [
+        "church_address",
+        "parsonage_address",
+        "phone_numbers",
+        "official_email",
+        "website"
+      ],
+      "sources_checked": "Parish Settings > Addresses and contacts",
+      "render_group": "directory"
+    },
+    {
+      "id": "office_bearers",
+      "title": "Office Bearers",
+      "source": "parish",
+      "data_key": "leadership.office_bearers",
+      "order": 110,
+      "sources_checked": "Parish Settings > Office bearers",
+      "continues_after": [
+        "contact_details"
+      ],
+      "render_group": "directory"
+    },
+    {
+      "id": "organisations",
+      "title": "Organisations",
+      "source": "parish",
+      "data_key": "organisations",
+      "order": 120,
+      "sources_checked": "Parish Settings > Organisations",
+      "continues_after": [
+        "contact_details",
+        "office_bearers"
+      ],
+      "render_group": "directory"
+    },
+    {
+      "id": "prayer_groups_directory",
+      "title": "Prayer Groups",
+      "source": "parish",
+      "data_key": "prayer_groups",
+      "order": 130,
+      "sources_checked": "Parish Settings > Prayer groups",
+      "continues_after": [
+        "contact_details",
+        "office_bearers",
+        "organisations"
+      ],
+      "render_group": "directory"
+    },
+    {
+      "id": "fellowships",
+      "title": "Fellowships",
+      "source": "parish",
+      "data_key": "fellowships",
+      "order": 140,
+      "sources_checked": "Parish Settings > Fellowships",
+      "continues_after": [
+        "contact_details",
+        "office_bearers",
+        "organisations",
+        "prayer_groups_directory"
+      ],
+      "render_group": "directory"
+    },
+    {
+      "id": "giving_details",
+      "title": "UPI and Bank Details",
+      "source": "parish",
+      "data_key": "payments",
+      "order": 150,
+      "content_keys": [
+        "upi_id",
+        "bank_name",
+        "branch",
+        "account_name",
+        "account_number",
+        "ifsc",
+        "qr_asset"
+      ],
+      "sources_checked": "Parish Settings > Payment and giving"
+    },
+    {
+      "id": "parish_directory_app",
+      "title": "Parish Directory App",
+      "source": "parish",
+      "data_key": "directory_app",
+      "order": 160,
+      "content_keys": [
+        "member_login_url",
+        "instructions",
+        "qr_assets",
+        "panel_asset",
+        "store_links"
+      ],
+      "sources_checked": "Parish Settings > Parish Directory App",
+      "continues_after": [
+        "giving_details"
+      ]
+    }
   ]
 }

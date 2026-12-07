@@ -19,10 +19,6 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
-
 from ..version import APP_VERSION
 
 MAGIC = b"KOINONIA-BACKUP\x01"
@@ -34,9 +30,18 @@ class BackupError(Exception):
     pass
 
 
+def _crypto():
+    """Imported only when a backup is made or restored, so it can never stop the app starting."""
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+    return InvalidTag, AESGCM, Scrypt
+
+
 def _key(password: str, salt: bytes) -> bytes:
     if len(password) < MIN_PASSWORD_LENGTH:
         raise BackupError(f"Use a password of at least {MIN_PASSWORD_LENGTH} characters.")
+    _invalid, _aesgcm, Scrypt = _crypto()
     return Scrypt(salt=salt, length=32, n=2 ** 15, r=8, p=1).derive(password.encode("utf-8"))
 
 
@@ -65,6 +70,7 @@ def create_backup(data_dir: Path, destination: Path, password: str, include_expo
                 archive.write(path, rel.as_posix())
                 files += 1
     salt, nonce = os.urandom(16), os.urandom(12)
+    _invalid, AESGCM, _scrypt = _crypto()
     ciphertext = AESGCM(_key(password, salt)).encrypt(nonce, buffer.getvalue(), MAGIC)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temp = destination.with_name(destination.name + ".tmp")
@@ -79,6 +85,7 @@ def read_backup(backup_file: Path, password: str) -> zipfile.ZipFile:
         raise BackupError("This file is not a Stephanian Koinonia backup.")
     salt = blob[len(MAGIC):len(MAGIC) + 16]
     nonce = blob[len(MAGIC) + 16:len(MAGIC) + 28]
+    InvalidTag, AESGCM, _scrypt = _crypto()
     try:
         plain = AESGCM(_key(password, salt)).decrypt(nonce, blob[len(MAGIC) + 28:], MAGIC)
     except InvalidTag as exc:

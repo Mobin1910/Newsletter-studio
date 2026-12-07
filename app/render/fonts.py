@@ -33,7 +33,7 @@ FALLBACKS: dict[str, list[tuple[str, int, str]]] = {
     "KQuote": [("NotoSans-BoldItalic.ttf", 700, "italic")],
     "KFallback": [("NotoSans-Regular.ttf", 400, "normal"), ("NotoSans-Bold.ttf", 700, "normal"),
                   ("NotoSans-Italic.ttf", 400, "italic"), ("NotoSans-BoldItalic.ttf", 700, "italic")],
-    "KCoverTitle": [("Cinzel[wght].ttf", 400, "normal")],
+    "KCoverTitle": [("Cinzel[wght].ttf", "400 900", "normal")],  # variable font: real weights, never synthesised bold
     "KCover": [("Poppins-Regular.ttf", 400, "normal"), ("Poppins-Medium.ttf", 500, "normal"),
                ("Poppins-SemiBold.ttf", 600, "normal")],
 }
@@ -56,7 +56,7 @@ TEMPLATE_BACKGROUND_PLACEMENT = {"left": -15.9, "top": 0.55, "width": 627.85, "h
 class FontFace:
     family: str
     path: Path
-    weight: int
+    weight: int | str  # a range such as "400 900" for a variable font
     style: str
     unicode_range: str = ""
 

@@ -25,3 +25,7 @@ issue-history.json
 dist/
 release/
 *.spec
+!packaging/*.spec
+legacy_q4/sources/
+legacy_q4/build/
+legacy_q4/out/
