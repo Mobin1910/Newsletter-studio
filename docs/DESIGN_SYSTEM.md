@@ -58,12 +58,20 @@ never competes with the issue's own palette.
 | Face | Where | Why |
 |---|---|---|
 | **Newsreader** (Production Type, OFL): Regular, Italic, Medium, SemiBold | Titles: the issue name in the library and toolbar, page titles in Settings, group headings (*This issue*, *Parish profile*, *Annual review*) in italic | It gives the editorial voice. It is used for headings only, never for controls or body text. |
-| **Geist** (Vercel, OFL): Regular, Medium, SemiBold, Bold | All interface text: controls, labels, body copy, the canvas's editing tools | Neutral and legible at 12–15 px |
-| **Geist Mono** | File paths, page numbers in the contents | Only where alignment of digits matters. Volume numbers and zoom were moved back to Geist because mono read as "technical" |
+| **Inter** (Rasmus Andersson, OFL): Regular, Italic, Medium, SemiBold, Bold | All interface text: controls, labels, body copy, counts, dates, file paths, the canvas's editing tools | Designed for screens; its figures are plain and even, so volume numbers, counts, times and dates read clearly. Page numbers in the contents use its tabular figures so they line up |
 
-The faces are bundled in `assets/fonts/ui/` and registered at start-up. Qt registers each static weight
-as its own family, which is why `theme.py` names `Geist Medium`, `Newsreader SemiBold` and so on
-explicitly. None of these faces is ever used in the newsletter.
+The faces are bundled in `assets/fonts/ui/` and registered at start-up.
+
+**Font clarity pass (replacing Geist).** Geist's figures read as quirky at interface sizes. Worse, on
+macOS its static weights are grouped under one typographic family "Geist", so the names the interface asked
+for ("Geist Medium") did not exist there, and macOS silently substituted a system font: headings, labels
+and numbers ended up in a mixture of typefaces. Now:
+- every weight has its own family name on every platform (`Inter Medium`, `Inter SemiBold`,
+  `Newsreader Medium`; Inter's typographic family names were removed from the bundled copies for this);
+- the self-test checks that each interface family resolves to the bundled font, so a fallback fails CI on
+  the built Windows and macOS apps.
+
+None of these faces is ever used in the newsletter.
 
 There are no uppercase eyebrow labels. Group headings are sentence-case serif italics.
 
@@ -229,7 +237,8 @@ Everything runs offline:
 
 ## Licences
 
-* Geist and Geist Mono: © 2023 Vercel, SIL Open Font License 1.1 (`assets/fonts/ui/OFL-Geist.txt`).
+* Inter: © 2016 The Inter Project Authors, SIL Open Font License 1.1 (`assets/fonts/ui/OFL-Inter.txt`).
+  The bundled copies differ from the release only in their name tables (one family name per weight).
 * Newsreader: © 2020 The Newsreader Project Authors (Production Type), SIL Open Font License 1.1
   (`assets/fonts/ui/OFL-Newsreader.txt`).
 * Phosphor Icons: © Phosphor Icons, MIT (`assets/ui/icons/LICENSE-Phosphor.txt`).

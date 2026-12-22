@@ -66,6 +66,19 @@ Made by `QT_QPA_PLATFORM=offscreen python tools/cover_screenshots.py docs/screen
 | `13-prompt-copied-next-steps` | After copying: the five steps (the image is made in ChatGPT, not in Newsletter Studio) |
 | `14-artwork-uploaded-and-composed` | The saved image uploaded through the ordinary cover slot, composed under the seal and text |
 
+## Office-bearer handover and the parish setup file ([`handover/`](handover/))
+
+Made by `QT_QPA_PLATFORM=offscreen python tools/handover_screenshots.py docs/screenshots/handover SAMPLE_FOLDER/data`
+(see [docs/HANDOVER.md](../HANDOVER.md)). The date is pinned for each scene.
+
+| File | Scene |
+|---|---|
+| `01-countdown-30-days` / `02-countdown-5-days` / `03-countdown-tomorrow` | The countdown on the home page before 1 April |
+| `04-on-1-april-the-office-bearers-may-have-changed` | The message on opening, on or after 1 April, with who is printed now |
+| `05-settings-office-bearers-confirmed-for-the-year` | Settings › Office bearers after confirming |
+| `06-settings-create-parish-setup-file` | Settings › Backup and restore: *Create parish setup file* |
+| `07-new-computer-welcome-setup-file-found` | First start on a new computer: the setup file found in Downloads |
+
 ## Motion demos
 
 | File | Interaction |

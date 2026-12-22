@@ -506,6 +506,10 @@ class LibraryPage(QWidget):
         self.notice.setWordWrap(True)
         self.notice.setContentsMargins(0, 12, 0, 0)
         self.body.addWidget(self.notice)
+        self.handover_host = QVBoxLayout()
+        self.handover_host.setContentsMargins(0, 14, 0, 0)
+        self.body.addLayout(self.handover_host)
+        self.countdown = None
 
     def _collection_head(self) -> None:
         self.body.addSpacing(30)
@@ -573,6 +577,7 @@ class LibraryPage(QWidget):
         self.notice.setText("Parish Setup is not finished yet." if setup_needed else
                             ("Due for yearly review in the parish profile: " + " ".join(reminders)) if reminders else "")
         self.notice.setVisible(bool(self.notice.text()))
+        self._show_countdown()
         self.entries = [Entry(studio, r) for r in studio.history()]
         working = [e for e in self.entries if e.state in ("draft", "ready")]
         self.latest = working[0] if working else None
@@ -593,6 +598,19 @@ class LibraryPage(QWidget):
         self.foot.setText(f"{APP_NAME} {APP_VERSION}  ·  works offline  ·  parish data stays on this computer "
                           f"({studio.store.root})")
         self.populate(reveal=False)
+
+    def _show_countdown(self) -> None:
+        """The 1 April office-bearer countdown (30, 15, 5, 2 and 1 days before), until dismissed."""
+        clear_layout(self.handover_host)
+        self.countdown = None
+        handover = self.studio.handover_countdown()
+        if handover is None:
+            return
+        from .handover import CountdownBanner
+        self.countdown = CountdownBanner(handover)
+        self.countdown.review.connect(lambda: self.window.settings("Parish details:office_bearers"))
+        self.countdown.dismissed.connect(lambda: (self.studio.dismiss_handover(handover.key), self._show_countdown()))
+        self.handover_host.addWidget(self.countdown)
 
     def visible_entries(self) -> list[Entry]:
         text = self.search.text()
@@ -788,10 +806,18 @@ class LibraryPage(QWidget):
         self.continue_btn.setObjectName("primary")
         self.continue_btn.setMinimumHeight(38)
         self.continue_btn.clicked.connect(self.window.onboarding)
+        self.setup_file_btn = QPushButton("Open a parish setup file…")
+        self.setup_file_btn.setMinimumHeight(38)
+        self.setup_file_btn.clicked.connect(lambda *_: self.window.open_parish_setup())
         for w in (lead, title, steps):
             text.addWidget(w)
         text.addSpacing(18)
-        text.addWidget(self.continue_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        buttons = QHBoxLayout()
+        buttons.setSpacing(10)
+        buttons.addWidget(self.continue_btn)
+        buttons.addWidget(self.setup_file_btn)
+        buttons.addStretch(1)
+        text.addLayout(buttons)
         lay.addLayout(text, 1)
         return frame
 

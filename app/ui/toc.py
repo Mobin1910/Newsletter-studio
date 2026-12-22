@@ -68,6 +68,7 @@ class ContentsDelegate(QStyledItemDelegate):
         page = index.data(ROLE_PAGE) or ""
         f = QFont(MONO)
         f.setPixelSize(11)
+        f.setFeature(QFont.Tag("tnum"), 1)  # page numbers line up
         painter.setFont(f)
         painter.setPen(QColor(T["fg.subtle"]))
         page_rect = QRect(r.right() - 44, r.top(), 34, r.height())

@@ -368,7 +368,12 @@ class ProfileEditor(QStackedWidget):
                 reviewed = dt.date.fromisoformat(stamp)
             except (TypeError, ValueError):
                 reviewed = None
-            if reviewed is None:
+            if category == "office_bearers":  # these change on 1 April, not a rolling year after review
+                from ..core.handover import confirmed_for, handover_date, review_line
+                term = today.year if today >= handover_date(today.year) else today.year - 1
+                text.setText(review_line(self.profile, today))
+                tone = "" if confirmed_for(self.profile, term) or confirmed_for(self.profile, term + 1) else "due"
+            elif reviewed is None:
                 text.setText(f"{REVIEW_LABELS.get(category, 'These details')} have not been reviewed yet. They stay in use "
                              "until you change them.")
                 tone = "due"

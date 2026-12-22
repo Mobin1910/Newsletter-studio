@@ -1,10 +1,10 @@
 /* Workspace canvas: sheets and editor-only controls. Never part of the print stylesheet.
  * Editor controls follow the application's Park UI-based design system; the tokens
  * (--ed-*) are injected from app/ui/theme.py so the canvas and the native chrome match. */
-@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-Regular.ttf'); font-weight: 400; }
-@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-Medium.ttf'); font-weight: 500; }
-@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-SemiBold.ttf'); font-weight: 600; }
-@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Geist-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Inter-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Inter-Medium.ttf'); font-weight: 500; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Inter-SemiBold.ttf'); font-weight: 600; }
+@font-face { font-family: 'EdUI'; src: url('../fonts/ui/Inter-Bold.ttf'); font-weight: 700; }
 :root { --ed-ease: cubic-bezier(0.22, 1, 0.36, 1); --z-tray: 5; --z-rowtools: 40; --z-slotbar: 45; --z-fmt: 50;
         --z-pop: 60; --z-toast: 80; }
 html body.ed-canvas { margin: 0; background: var(--ed-canvas, #f2eff3); }

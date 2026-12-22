@@ -169,13 +169,20 @@ def review_reminders(profile: Mapping[str, Any], today: dt.date | None = None) -
         if months is None or category not in REVIEW_LABELS:
             continue
         stamp = profile.get("review", {}).get(category, "")
-        try:
-            reviewed = dt.date.fromisoformat(stamp)
-        except (TypeError, ValueError):
-            reminders.append(f"{REVIEW_LABELS[category]}: not yet reviewed.")
-            continue
-        if _add_months(reviewed, months) <= today:
-            reminders.append(f"{REVIEW_LABELS[category]}: last reviewed {stamp}; please confirm they are current.")
+        if category == "office_bearers":  # these follow the 1 April handover, not a rolling year
+            from .handover import current_handover
+            due = current_handover(profile, today)
+            if due and due.kind == "due":
+                reminders.append(f"Office bearers: a new parish year began on {due.date:%d %B %Y}; "
+                                 "please confirm they are current.")
+        else:
+            try:
+                reviewed = dt.date.fromisoformat(stamp)
+            except (TypeError, ValueError):
+                reminders.append(f"{REVIEW_LABELS[category]}: not yet reviewed.")
+                continue
+            if _add_months(reviewed, months) <= today:
+                reminders.append(f"{REVIEW_LABELS[category]}: last reviewed {stamp}; please confirm they are current.")
         for row in (profile.get("leadership", {}).get("office_bearers", []) if category == "office_bearers" else []):
             end = str(row.get("tenure_end", "")).strip()
             try:

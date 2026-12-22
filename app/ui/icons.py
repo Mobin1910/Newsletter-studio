@@ -1,4 +1,4 @@
-"""Interface icons (Phosphor, MIT) and typefaces (Geist, OFL), bundled for offline use."""
+"""Interface icons (Phosphor, MIT) and typefaces (Inter and Newsreader, OFL), bundled for offline use."""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -12,8 +12,7 @@ from .theme import T
 
 ICON_DIR = assets_dir() / "ui" / "icons"
 FONT_DIR = assets_dir() / "fonts" / "ui"
-UI_FONT = "Geist"
-MONO_FONT = "Geist Mono"
+UI_FONT = "Inter"
 
 
 @lru_cache(maxsize=256)

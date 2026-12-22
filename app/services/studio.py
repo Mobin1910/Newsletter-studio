@@ -128,7 +128,33 @@ class Studio:
         return done
 
     def review_reminders(self) -> list[str]:
-        return review_reminders(self.profile())
+        return review_reminders(self.profile(), self.today())
+
+    # ---------------------------------------------------------------- the 1 April office-bearer handover
+    today_override = None  # tests and screenshots pin the date
+
+    def today(self):
+        import datetime as dt
+        return self.today_override or dt.date.today()
+
+    def handover(self):
+        """The office-bearer reminder due today, if any (see ``app/core/handover.py``)."""
+        from ..core.handover import current_handover
+        if self.needs_onboarding():
+            return None
+        return current_handover(self.profile(), self.today())
+
+    def handover_countdown(self):
+        from ..core.handover import countdown_visible
+        handover = self.handover()
+        return handover if countdown_visible(handover, self.settings()) else None
+
+    def dismiss_handover(self, key: str) -> None:
+        self.update_settings(handover_dismissed=key)
+
+    def confirm_office_bearers(self) -> None:
+        from ..core.parish_profile import mark_reviewed
+        self.save_profile(mark_reviewed(self.profile(), "office_bearers", self.today()))
 
     def import_asset(self, path: str | Path, kind: str) -> str:
         return self.store.import_asset(path, kind)
@@ -716,6 +742,29 @@ class Studio:
         self.store = AppStore(self.store.root)
         apply_migrations(self.store, self.rotation)
         return previous
+
+    def latest_published_issue(self) -> str:
+        for record in self.history():
+            if record.get("status") in ("exported", "historical"):
+                return str(record["issue_id"])
+        return ""
+
+    def create_parish_setup(self, destination: str | Path, password: str) -> Path:
+        """The parish's details for a new computer (see ``app/storage/backup.py``)."""
+        from ..storage.backup import create_parish_setup
+        profile = self.profile()
+        latest = self.latest_published_issue()
+        summary = {"church_name": profile.get("identity", {}).get("church_name", ""),
+                   "office_bearers": len(profile.get("leadership", {}).get("office_bearers", [])),
+                   "latest_issue": latest}
+        return create_parish_setup(self.store.root, Path(destination), password, [latest] if latest else [], summary)
+
+    def install_parish_setup(self, setup_file: str | Path, password: str) -> tuple[dict, Path | None]:
+        from ..storage.backup import install_parish_setup
+        manifest, previous = install_parish_setup(Path(setup_file), password, self.store.root)
+        self.store = AppStore(self.store.root)
+        apply_migrations(self.store, self.rotation)
+        return manifest, previous
 
     def clear_temporary_files(self) -> int:
         return self.store.clear_work()

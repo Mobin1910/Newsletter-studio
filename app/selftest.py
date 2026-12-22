@@ -69,12 +69,21 @@ def _workspace_check(studio, issue: str, pdf_pages: int) -> dict:
         wait(lambda: ws.page_count > 0, 20000)
         edited = studio.content_state(issue).content["vicar_message"].get("date") == "2nd January 2027"
         blocked = list(ws.canvas.interceptor.blocked)
+        fonts = _font_check()
         window.close()
         app.processEvents()
-        return {"ok": rendered and pages == pdf_pages and edited and not blocked, "pages": pages,
-                "edit_saved": edited, "blocked_requests": blocked}
+        return {"ok": rendered and pages == pdf_pages and edited and not blocked and fonts["ok"], "pages": pages,
+                "edit_saved": edited, "blocked_requests": blocked, "fonts": fonts}
     except Exception as exc:  # noqa: BLE001 - reported in the self-test result
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def _font_check() -> dict:
+    """Every interface family resolves to the bundled font itself, not a system fallback (as macOS once did)."""
+    from PySide6.QtGui import QFont, QFontInfo
+    from .ui.theme import UI_FAMILIES
+    resolved = {name: QFontInfo(QFont(name)).family() for name in UI_FAMILIES}
+    return {"ok": all(resolved[n] == n for n in resolved), "resolved": resolved}
 
 
 def _resource_check() -> dict:

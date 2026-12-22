@@ -37,7 +37,9 @@ def main(argv: list[str] | None = None) -> int:
     window.show()
     window.show_dashboard()
     if studio.needs_onboarding():
-        window.onboarding()
+        window.first_run()
+    else:
+        window.check_handover()
     return app.exec()
 
 

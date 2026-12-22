@@ -51,7 +51,7 @@ def palette_preview(tokens) -> QWidget:
                          ("SUNDAY 4TH OCTOBER AT 08:30 AM", tokens["light"], tokens["accent"])):
         label = QLabel(text)
         label.setAlignment(Qt.AlignmentFlag.AlignCenter if bg == tokens["primary"] else Qt.AlignmentFlag.AlignLeft)
-        label.setStyleSheet(f"background:{bg}; color:{fg}; font-family:'Geist SemiBold'; font-size:10px; padding:2px 5px;")
+        label.setStyleSheet(f"background:{bg}; color:{fg}; font-family:'Inter SemiBold'; font-size:10px; padding:2px 5px;")
         layout.addWidget(label)
     body = QLabel("Body text stays black on white.")
     body.setStyleSheet("background:#fff; color:#000; font-size:10px; padding:2px 5px; border:1px solid #e3ded4;")
@@ -481,6 +481,17 @@ class SettingsDialog(QDialog):
         create.clicked.connect(self._create_backup)
         body.addWidget(create, 0, Qt.AlignmentFlag.AlignLeft)
         body.addSpacing(16)
+        body.addWidget(_subheading("Parish setup file for a new computer"))
+        body.addWidget(_para("For a new secretary or a new computer: the church's details, office bearers, groups, "
+                             "giving details, church images and the latest published issue, in one password-"
+                             "protected file. On the new computer, Newsletter Studio offers to open it when it first "
+                             "starts (it looks in Downloads, Desktop and Documents). Tell them the password "
+                             "separately."))
+        make_setup = QPushButton("Create parish setup file…")
+        make_setup.setIcon(icon("export", T["fg.default"], 16))
+        make_setup.clicked.connect(lambda *_: self._create_setup_file())
+        body.addWidget(make_setup, 0, Qt.AlignmentFlag.AlignLeft)
+        body.addSpacing(16)
         body.addWidget(_subheading("Restore"))
         body.addWidget(_para("Restoring replaces this computer's data with the backup's. The current data is kept in a "
                              "separate folder next to it, so nothing is lost. Works between Windows and Mac."))
@@ -515,6 +526,23 @@ class SettingsDialog(QDialog):
             show_error(self, "Backup failed", exc)
             return
         QMessageBox.information(self, "Backup created", f"Saved to {saved}")
+
+    def _create_setup_file(self) -> None:
+        church = self.studio.profile().get("identity", {}).get("short_name") or "Koinonia"
+        path, _ = QFileDialog.getSaveFileName(self, "Save parish setup file", f"{church}-parish-setup.kparish",
+                                              "Parish setup file (*.kparish)")
+        if not path:
+            return
+        password = self._password("Parish setup file password", twice=True)
+        if password is None:
+            return
+        try:
+            saved = self.studio.create_parish_setup(path, password)
+        except Exception as exc:  # noqa: BLE001 - reported to the administrator
+            show_error(self, "Parish setup file", exc)
+            return
+        QMessageBox.information(self, "Parish setup file", f"Saved to {saved}\n\nSend the file to the new "
+                                "secretary, and tell them the password separately (for example by phone).")
 
     def _restore(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Choose backup", "", "Backup (*.kbackup)")

@@ -21,7 +21,7 @@ class MainWindow(QMainWindow):
         self.resize(1400, 900)
         app = QApplication.instance()
         if app is not None:
-            install_design_system(app)  # tokens, Geist + Newsreader, Phosphor icons
+            install_design_system(app)  # tokens, Inter + Newsreader, Phosphor icons
         motion.set_reduced(studio.settings().get("reduce_motion"))  # None follows the operating system
         self.stack = QStackedWidget()
         self.start = LibraryPage(self)
@@ -55,9 +55,43 @@ class MainWindow(QMainWindow):
         motion.crossfade(self.stack, self.workspace, "emphasis")
         self.setWindowTitle(f"{issue_id} — {APP_NAME}")
 
+    def first_run(self) -> None:
+        """A new computer: open the parish setup file if there is one, otherwise set up by hand."""
+        from ..storage.backup import find_parish_setup_files
+        from .parish_setup import WelcomeDialog, open_setup_file
+        dialog = WelcomeDialog(find_parish_setup_files(), self)
+        dialog.exec()
+        if dialog.choice == WelcomeDialog.FILE and open_setup_file(self, dialog.path):
+            self.show_dashboard()
+            self.check_handover()
+        elif dialog.choice == WelcomeDialog.BY_HAND:
+            self.onboarding()
+
+    def open_parish_setup(self) -> None:
+        from .parish_setup import open_setup_file
+        if open_setup_file(self):
+            self.show_dashboard()
+            self.check_handover()
+
     def onboarding(self) -> None:
         OnboardingDialog(self.studio, self).exec()
         self.start.refresh()
+
+    def check_handover(self) -> int | None:
+        """On opening, on or after 1 April: remind that the office bearers may have changed (until confirmed)."""
+        handover = self.studio.handover()
+        if handover is None or handover.kind != "due":
+            return None
+        from .handover import HandoverDialog
+        dialog = HandoverDialog(handover, self.studio.profile().get("leadership", {}).get("office_bearers", []), self)
+        dialog.exec()
+        if dialog.choice == HandoverDialog.SAME:
+            self.studio.confirm_office_bearers()
+            self.start.refresh()
+            self.start.flash("Office bearers confirmed for " + handover.term + ".")
+        elif dialog.choice == HandoverDialog.UPDATE:
+            self.settings("Parish details:office_bearers")
+        return dialog.choice
 
     def settings(self, tab: str = "") -> None:
         SettingsDialog(self.studio, self, tab).exec()

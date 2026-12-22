@@ -3,7 +3,7 @@
 Art direction: an editorial publishing studio. Warm paper-toned neutrals, deep
 ink text, one restrained purple accent (kin to the Koinonia #7030A0), an
 editorial serif for headings (Newsreader) over a neutral sans for the interface
-(Geist), hairlines instead of boxes, and depth only where something sits on
+(Inter), hairlines instead of boxes, and depth only where something sits on
 top of something else (pages on the desk, covers on the shelf, popovers).
 
 The component vocabulary (button variants, inputs, menus, focus) was first
@@ -49,10 +49,13 @@ SELECTION_BG = "rgba(107, 63, 160, 0.16)"
 RADII = {"l1": 3, "l2": 6, "l3": 10}
 FONT_PX = {"xs": 12, "sm": 14, "md": 15, "lg": 18, "xl": 22, "2xl": 26, "display": 32}
 
-# Typefaces. Qt registers each static weight as its own family, so weights are named explicitly.
-SANS, SANS_MEDIUM, SANS_SEMI = "Geist", "Geist Medium", "Geist SemiBold"
+# Typefaces. Each bundled static weight carries its own family name (Inter's typographic
+# family names were removed when it was bundled), so "Inter Medium" means the same font on
+# macOS, Windows and Linux; asking for a weight of one family is resolved differently per platform.
+SANS, SANS_MEDIUM, SANS_SEMI, SANS_BOLD = "Inter", "Inter Medium", "Inter SemiBold", "Inter"
 SERIF, SERIF_MEDIUM, SERIF_SEMI = "Newsreader", "Newsreader Medium", "Newsreader SemiBold"
-MONO = "Geist Mono"
+MONO = SANS  # paths and page numbers: Inter's own figures are clear and even; no second typeface
+UI_FAMILIES = (SANS, SANS_MEDIUM, SANS_SEMI, SERIF, SERIF_MEDIUM, SERIF_SEMI)
 
 # Status glyphs keep meaning without colour (shape + restrained colour).
 STATUS_COLOUR = {"ready": T["success.dot"], "missing": T["error.dot"], "partial": T["warning.dot"],
@@ -261,6 +264,9 @@ QLabel#recordnote {{ color: {t['fg.subtle']}; font-size: {f['xs']}px; }}
 QLabel#recordnote[tone="warn"] {{ color: {t['warning']}; }}
 QFrame#reviewline {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: {r['l2'] + 2}px; }}
 QFrame#reviewline[tone="due"] {{ background: {t['warning.bg']}; border-color: {t['warning.border']}; }}
+QFrame#handover {{ background: {t['accent.subtle']}; border: 1px solid {t['accent.border']}; border-radius: {r['l3']}px; }}
+QFrame#handover[tone="urgent"] {{ background: {t['warning.bg']}; border-color: {t['warning.border']}; }}
+QFrame#handovertile {{ background: {t['surface']}; border: 1px solid {t['accent.border']}; border-radius: {r['l2'] + 2}px; }}
 
 /* Progress, sliders, scrollbars, splitter */
 QProgressBar {{ border: none; background: {t['border']}; max-height: 3px; border-radius: 1px; }}
