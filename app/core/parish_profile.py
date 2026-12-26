@@ -80,7 +80,7 @@ def empty_profile() -> dict[str, Any]:
             "qr_assets": [], "store_links": [],
         },
         "publication_assets": {
-            "vicar_photo": "", "vicar_signature": "", "background_artwork": "",
+            "vicar_name": "", "vicar_photo": "", "vicar_signature": "", "background_artwork": "",
             "background_placement": "cover",
         },
         "review": {},
@@ -169,11 +169,13 @@ def review_reminders(profile: Mapping[str, Any], today: dt.date | None = None) -
         if months is None or category not in REVIEW_LABELS:
             continue
         stamp = profile.get("review", {}).get(category, "")
-        if category == "office_bearers":  # these follow the 1 April handover, not a rolling year
-            from .handover import current_handover
+        if category in ("office_bearers", "vicar_assets"):  # these follow 1 April, not a rolling year
+            from .handover import confirmed_for, current_handover, vicar_change
             due = current_handover(profile, today)
-            if due and due.kind == "due":
-                reminders.append(f"Office bearers: a new parish year began on {due.date:%d %B %Y}; "
+            if category == "vicar_assets" and vicar_change(profile):
+                reminders.append("The Vicar: a new Vicar's name, photograph and signature are needed.")
+            elif due and due.kind == "due" and not confirmed_for(profile, due.date.year, category):
+                reminders.append(f"{REVIEW_LABELS[category]}: a new parish year began on {due.date:%d %B %Y}; "
                                  "please confirm they are current.")
         else:
             try:

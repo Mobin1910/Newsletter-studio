@@ -74,8 +74,11 @@ Made by `QT_QPA_PLATFORM=offscreen python tools/handover_screenshots.py docs/scr
 | File | Scene |
 |---|---|
 | `01-countdown-30-days` / `02-countdown-5-days` / `03-countdown-tomorrow` | The countdown on the home page before 1 April |
-| `04-on-1-april-the-office-bearers-may-have-changed` | The message on opening, on or after 1 April, with who is printed now |
-| `05-settings-office-bearers-confirmed-for-the-year` | Settings › Office bearers after confirming |
+| `04-on-1-april-is-the-vicar-the-same-and-the-office-bearers` | The message on opening, on or after 1 April: the Vicar and the office bearers |
+| `04b-answered-a-new-vicar` | Answered: a new Vicar, the same office bearers |
+| `04c-settings-a-new-vicar-to-enter` | Settings › Vicar's photo and signature, waiting for the new Vicar's name, photo and signature |
+| `05-settings-office-bearers-confirmed-for-the-year` | Settings › Office bearers after confirming, with *Download Excel sheet* and *Import from Excel…* |
+| `05b-import-office-bearers-from-excel-preview` | The preview before an Excel sheet replaces the office bearers |
 | `06-settings-create-parish-setup-file` | Settings › Backup and restore: *Create parish setup file* |
 | `07-new-computer-welcome-setup-file-found` | First start on a new computer: the setup file found in Downloads |
 

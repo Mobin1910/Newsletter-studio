@@ -228,6 +228,8 @@ class ProfileEditor(QStackedWidget):
                                  completions={"role": COMMON_ROLES})
             self.tables[key] = records
             self._watch(records)
+            if key == "office_bearers":
+                body.addLayout(self._sheet_buttons())
             body.addWidget(records, 1)
 
         body = self._page("payments", "Payment and giving",
@@ -278,10 +280,13 @@ class ProfileEditor(QStackedWidget):
             body.addWidget(records)
 
         body = self._page("vicar", "The Vicar's photo and signature",
-                          "Printed on the Vicar's Message page. Review these when the Vicar changes.")
+                          "Printed on the Vicar's Message page. Confirmed every year on 1 April, and replaced when a new "
+                          "Vicar comes.")
         photo = AssetField(s, "vicar-photo", "A portrait photograph; it is printed about 3.5 × 3.9 cm.", preview_size=120)
         signature = AssetField(s, "signature", "Optional. Otherwise the sign-off name is set in the signature typeface.")
         self.assets.update({"publication_assets.vicar_photo": photo, "publication_assets.vicar_signature": signature})
+        self._field(body, "publication_assets.vicar_name", "The Vicar's name", _text(placeholder="Rev. …"),
+                    "As the Vicar signs the message. Used for the yearly check on 1 April.")
         self._field(body, "publication_assets.vicar_photo", "Photograph", photo)
         self._field(body, "publication_assets.vicar_signature", "Signature", signature)
 
@@ -368,11 +373,12 @@ class ProfileEditor(QStackedWidget):
                 reviewed = dt.date.fromisoformat(stamp)
             except (TypeError, ValueError):
                 reviewed = None
-            if category == "office_bearers":  # these change on 1 April, not a rolling year after review
+            if category in ("office_bearers", "vicar_assets"):  # confirmed each 1 April, not a rolling year
                 from ..core.handover import confirmed_for, handover_date, review_line
                 term = today.year if today >= handover_date(today.year) else today.year - 1
-                text.setText(review_line(self.profile, today))
-                tone = "" if confirmed_for(self.profile, term) or confirmed_for(self.profile, term + 1) else "due"
+                text.setText(review_line(self.profile, today, category))
+                tone = "" if (confirmed_for(self.profile, term, category)
+                              or confirmed_for(self.profile, term + 1, category)) else "due"
             elif reviewed is None:
                 text.setText(f"{REVIEW_LABELS.get(category, 'These details')} have not been reviewed yet. They stay in use "
                              "until you change them.")
@@ -419,8 +425,59 @@ class ProfileEditor(QStackedWidget):
                             for r in self.tables["qr_assets"].records() if r.get("asset")]
         return profile
 
+    def _sheet_buttons(self) -> QHBoxLayout:
+        """Office bearers as an Excel sheet: download (filled with the current list) and import it back."""
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        hint = QLabel("Every April: download the sheet, change it for the new year, and import it.")
+        hint.setObjectName("faint")
+        hint.setWordWrap(True)
+        row.addWidget(hint, 1)
+        self.import_sheet_btn = QPushButton("Import from Excel…")
+        self.import_sheet_btn.setIcon(icon("upload-simple", T["fg.default"], 15))
+        self.import_sheet_btn.clicked.connect(lambda *_: self.import_office_bearers())
+        self.download_sheet_btn = QPushButton("Download Excel sheet")
+        self.download_sheet_btn.setIcon(icon("download-simple", T["fg.default"], 15))
+        self.download_sheet_btn.clicked.connect(lambda *_: self.download_office_bearers())
+        row.addWidget(self.download_sheet_btn)
+        row.addWidget(self.import_sheet_btn)
+        return row
+
+    def download_office_bearers(self):
+        from .office_bearers_sheet import download
+        return download(self, self.tables["office_bearers"].records())
+
+    def import_office_bearers(self, chosen=None) -> bool:
+        """Replace the office bearers with an Excel sheet, after a preview. ``chosen``: (path, result) for tests."""
+        from .office_bearers_sheet import ImportPreview, choose_and_read, current_term
+        chosen = chosen or choose_and_read(self)
+        if not chosen:
+            return False
+        path, result = chosen
+        preview = ImportPreview(path, self.tables["office_bearers"].records(), result.rows, result.warnings,
+                                current_term(self.studio.today()), self)
+        self.last_preview = preview
+        if not preview.exec():
+            return False
+        self.tables["office_bearers"].set_records(result.rows)
+        if preview.mark.isChecked():
+            self._mark_reviewed("office_bearers")  # saves, in Settings
+        else:
+            self._dirty()
+        return True
+
     def _mark_reviewed(self, category: str) -> None:
-        self.profile = mark_reviewed(self.collect(), category, dt.date.today())
+        profile = self.collect()
+        if category == "vicar_assets":
+            from ..core.handover import finish_vicar_change, vicar_change, vicar_change_problems
+            if vicar_change(profile):
+                missing = vicar_change_problems(profile)
+                if missing:
+                    show_error(self, "The new Vicar", "Still the previous Vicar's: " + ", ".join(missing)
+                               + ". Replace them, then mark as reviewed.")
+                    return
+                profile = finish_vicar_change(profile)
+        self.profile = mark_reviewed(profile, category, self.studio.today())
         self._refresh_status()
         self.reviewed.emit(category)
 

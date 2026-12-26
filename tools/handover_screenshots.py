@@ -40,6 +40,7 @@ def main(out: Path, sample: Path) -> list[Path]:
     studio = Studio(data)
     profile = studio.profile()
     profile.setdefault("review", {})["office_bearers"] = "2027-01-05"
+    profile["review"]["vicar_assets"] = "2027-01-05"
     studio.save_profile(profile)
     made: list[Path] = []
     window = MainWindow(studio)
@@ -55,27 +56,53 @@ def main(out: Path, sample: Path) -> list[Path]:
     for name, day in (("01-countdown-30-days", dt.date(2028, 3, 2)), ("02-countdown-5-days", dt.date(2028, 3, 27)),
                       ("03-countdown-tomorrow", dt.date(2028, 3, 31))):
         studio.today_override = day
-        profile["review"]["office_bearers"] = "2027-04-05"
+        profile["review"]["office_bearers"] = profile["review"]["vicar_assets"] = "2027-04-05"
         studio.save_profile(profile)
         window.show_dashboard()
         pump(600)
         shot(name)
 
     from app.ui.handover import HandoverDialog
+    from app.ui.settings import SettingsDialog
     studio.today_override = dt.date(2028, 4, 2)
-    dialog = HandoverDialog(studio.handover(), studio.profile()["leadership"]["office_bearers"], window)
+    dialog = HandoverDialog(studio.handover(), studio.profile(), parent=window)
     dialog.show()
     pump()
-    shot("04-on-1-april-the-office-bearers-may-have-changed", dialog)
+    shot("04-on-1-april-is-the-vicar-the-same-and-the-office-bearers", dialog)
+    dialog.radios["vicar"][1].setChecked(True)
+    dialog.radios["bearers"][0].setChecked(True)
+    pump()
+    shot("04b-answered-a-new-vicar", dialog)
     dialog.close()
 
+    studio.start_vicar_change()
     studio.confirm_office_bearers()
-    from app.ui.settings import SettingsDialog
+    settings = SettingsDialog(studio, window, "Parish details:vicar")
+    settings.resize(1280, 820)
+    settings.show()
+    pump(700)
+    shot("04c-settings-a-new-vicar-to-enter", settings)
+    settings.close()
+    p2 = studio.profile()
+    p2.pop("vicar_change", None)
+    studio.save_profile(p2)
     settings = SettingsDialog(studio, window, "Parish details:office_bearers")
     settings.resize(1280, 820)
     settings.show()
     pump(700)
     shot("05-settings-office-bearers-confirmed-for-the-year", settings)
+    from app.ingestion.office_bearers_workbook import read_sheet, write_sheet
+    rows = [dict(r) for r in studio.profile()["leadership"]["office_bearers"]]
+    rows[1] = {**rows[1], "name": "Ms. New Example Secretary"}
+    sheet = write_sheet(tmp / "Office bearers.xlsx", rows + [{"role": "Treasurer", "name": "Mr. Sample Treasurer",
+                                                              "phones": "00000 00014"}])
+    from app.ui.office_bearers_sheet import ImportPreview
+    preview = ImportPreview(sheet, studio.profile()["leadership"]["office_bearers"], read_sheet(sheet).rows, [],
+                            "2028–29", settings)
+    preview.show()
+    pump()
+    shot("05b-import-office-bearers-from-excel-preview", preview)
+    preview.close()
     settings.close()
 
     settings = SettingsDialog(studio, window, "backup")

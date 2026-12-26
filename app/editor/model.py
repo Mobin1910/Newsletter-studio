@@ -623,6 +623,12 @@ class EditorSession:
                     out[slot] = [str(exc)]
             elif ref:
                 out[slot] = ["The image file is missing from the application's data folder. Upload it again."]
+        from ..core.handover import vicar_change
+        change = vicar_change(profile)
+        for slot, key in (("vicar_photo", "photo"), ("vicar_signature", "signature")):
+            if change.get(key) and refs.get(slot) == change[key]:
+                out.setdefault(slot, []).insert(0, "This is the previous Vicar's. Replace it with the new Vicar's "
+                                                   + ("photograph." if key == "photo" else "signature, or remove it."))
         return out
 
     # ------------------------------------------------------------------ undo / redo

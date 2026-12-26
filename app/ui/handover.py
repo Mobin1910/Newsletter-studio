@@ -6,8 +6,8 @@ The rules (when each appears and what confirms the new year) live in
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QRadioButton,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from ..core.handover import Handover
 from .icons import icon, icon_size
@@ -68,15 +68,19 @@ class CountdownBanner(QFrame):
 
 
 class HandoverDialog(QDialog):
-    """Shown when the application opens on or after 1 April, until the new year's office bearers are confirmed."""
+    """On opening, on or after 1 April: is the Vicar the same, and are the office bearers the same?
 
-    UPDATE, SAME, LATER = 1, 2, 0
+    Only the questions not yet answered for the year are asked. *Continue* is enabled once each is answered.
+    """
 
-    def __init__(self, handover: Handover, office_bearers: list[dict], parent: QWidget | None = None):
+    def __init__(self, handover: Handover, profile: dict, ask_vicar: bool = True, ask_bearers: bool = True,
+                 parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle("Office bearers")
-        self.setMinimumWidth(640)
-        self.choice = self.LATER
+        from ..core.handover import vicar_name
+        self.setWindowTitle("New parish year")
+        self.setMinimumWidth(660)
+        self.answers: dict[str, bool | None] = {}
+        self.continued = False
         lay = QVBoxLayout(self)
         lay.setContentsMargins(26, 22, 26, 18)
         lay.setSpacing(10)
@@ -93,41 +97,78 @@ class HandoverDialog(QDialog):
         body.setWordWrap(True)
         body.setObjectName("lead")
         lay.addWidget(body)
-        rows = [r for r in office_bearers if str(r.get("name", "")).strip() or str(r.get("role", "")).strip()]
-        if rows:
-            listing = QFrame()
-            listing.setObjectName("reviewline")
-            ll = QVBoxLayout(listing)
-            ll.setContentsMargins(14, 10, 14, 10)
-            ll.setSpacing(3)
-            caption = QLabel("Printed in the newsletter now")
-            caption.setObjectName("fieldlabel")
-            ll.addWidget(caption)
+        self.radios: dict[str, tuple[QRadioButton, QRadioButton]] = {}
+        if ask_vicar:
+            name = vicar_name(profile)
+            frame, fl = self._question(f"Is {name} still the Vicar?" if name else "Is the Vicar the same as last year?")
+            note = QLabel("If a new Vicar has come, their name, photograph and signature are needed. The previous "
+                          "Vicar's stay marked in the issue, and the newsletter cannot be generated until they are "
+                          "replaced.")
+            note.setObjectName("faint")
+            note.setWordWrap(True)
+            fl.addWidget(note)
+            self._choices(fl, "vicar", "Yes, the same Vicar", "No, a new Vicar")
+            lay.addWidget(frame)
+        if ask_bearers:
+            frame, fl = self._question("Are the office bearers the same?")
+            rows = [r for r in profile.get("leadership", {}).get("office_bearers", [])
+                    if str(r.get("name", "")).strip() or str(r.get("role", "")).strip()]
             for r in rows[:12]:
                 line = QLabel(f"{r.get('role', '').strip() or '—'}  ·  {r.get('name', '').strip()}")
-                ll.addWidget(line)
+                line.setStyleSheet(f"color:{T['fg.muted']}; background:transparent;")
+                fl.addWidget(line)
             if len(rows) > 12:
-                ll.addWidget(QLabel(f"and {len(rows) - 12} more"))
-            lay.addWidget(listing)
+                fl.addWidget(QLabel(f"and {len(rows) - 12} more"))
+            self._choices(fl, "bearers", "Yes, the same", "No, they changed")
+            lay.addWidget(frame)
         lay.addSpacing(6)
         buttons = QHBoxLayout()
         self.later_btn = QPushButton("Remind me next time")
         self.later_btn.setObjectName("quiet")
-        self.same_btn = QPushButton("They are still the same")
-        self.update_btn = QPushButton("Update office bearers")
-        self.update_btn.setObjectName("primary")
-        self.update_btn.setDefault(True)
-        self.later_btn.clicked.connect(lambda *_: self._choose(self.LATER))
-        self.same_btn.clicked.connect(lambda *_: self._choose(self.SAME))
-        self.update_btn.clicked.connect(lambda *_: self._choose(self.UPDATE))
+        self.continue_btn = QPushButton("Continue")
+        self.continue_btn.setObjectName("primary")
+        self.continue_btn.setEnabled(False)
+        self.later_btn.clicked.connect(lambda *_: self.reject())
+        self.continue_btn.clicked.connect(lambda *_: self._continue())
         buttons.addWidget(self.later_btn)
         buttons.addStretch(1)
-        buttons.addWidget(self.same_btn)
-        buttons.addWidget(self.update_btn)
-        for b in (self.later_btn, self.same_btn, self.update_btn):
-            b.setMinimumWidth(b.sizeHint().width() + 8)
+        buttons.addWidget(self.continue_btn)
+        for b in (self.later_btn, self.continue_btn):
+            b.setMinimumWidth(b.sizeHint().width() + 16)
         lay.addLayout(buttons)
 
-    def _choose(self, choice: int) -> None:
-        self.choice = choice
-        self.accept() if choice else self.reject()
+    @staticmethod
+    def _question(text: str) -> tuple[QFrame, QVBoxLayout]:
+        frame = QFrame()
+        frame.setObjectName("reviewline")
+        fl = QVBoxLayout(frame)
+        fl.setContentsMargins(14, 10, 14, 12)
+        fl.setSpacing(4)
+        label = QLabel(text)
+        label.setStyleSheet(f"font-family:'{SANS_SEMI}'; font-size:15px; background:transparent;")
+        label.setWordWrap(True)
+        fl.addWidget(label)
+        return frame, fl
+
+    def _choices(self, layout: QVBoxLayout, key: str, yes: str, no: str) -> None:
+        row = QHBoxLayout()
+        row.setSpacing(18)
+        group = QButtonGroup(self)
+        same, changed = QRadioButton(yes), QRadioButton(no)
+        for button, value in ((same, True), (changed, False)):
+            group.addButton(button)
+            button.toggled.connect(lambda on, v=value: on and self._answer(key, v))
+            row.addWidget(button)
+        row.addStretch(1)
+        layout.addSpacing(4)
+        layout.addLayout(row)
+        self.radios[key] = (same, changed)
+        self.answers[key] = None
+
+    def _answer(self, key: str, value: bool) -> None:
+        self.answers[key] = value
+        self.continue_btn.setEnabled(all(v is not None for v in self.answers.values()))
+
+    def _continue(self) -> None:
+        self.continued = True
+        self.accept()

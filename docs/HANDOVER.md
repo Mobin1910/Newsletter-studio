@@ -22,22 +22,41 @@ file*. A setup file in Downloads, Desktop or Documents is found and named; anoth
 the password, it then installs the details and shows what was loaded. *Set up by hand* starts the usual
 Parish Setup instead. The setup file can also be opened later from the home page while setup is unfinished.
 
-## The 1 April handover
+## The 1 April handover: the Vicar and the office bearers
 
-Office bearers change every year on 1 April. The rules are in [`app/core/handover.py`](../app/core/handover.py).
+The parish year starts on 1 April. Both the Vicar and the office bearers are confirmed for each new year. The
+rules are in [`app/core/handover.py`](../app/core/handover.py).
 
 | When | What the secretary sees |
 |---|---|
 | 30, 15, 5, 2 and 1 days before 1 April | A countdown on the home page: the days left, *Update office bearers*, and a close button. Each step shows until it is closed; the next step shows again. |
-| Opening the app on or after 1 April | A message: *The office bearers may have changed*, listing who is printed now. *Update office bearers* opens Settings › Office bearers; *They are still the same* confirms them; *Remind me next time* asks again at the next opening. |
+| Opening the app on or after 1 April | *The Vicar and office bearers may have changed*, with two questions: **Is Rev. … still the Vicar?** and **Are the office bearers the same?** (listing who is printed now). *Continue* once both are answered; *Remind me next time* asks again at the next opening. |
 
-- **Confirming** the office bearers means *Mark as reviewed* in Settings › Office bearers, or *They are still
-  the same* in the message. A confirmation made from 1 March counts for the coming year, so a secretary who
-  enters the newly elected office bearers in March is not reminded again on 1 April.
-- The office bearers' yearly review now follows 1 April instead of a rolling twelve months from the last
-  review. The other yearly reviews are unchanged.
-- Nothing is changed or hidden automatically: the current office bearers stay in use until they are edited.
-- The reminders appear only inside Newsletter Studio, when it is opened. It sends no system notifications
-  and uses no network.
+**The Vicar**
+- *Yes, the same Vicar* confirms the Vicar for the year.
+- *No, a new Vicar* records the change and opens Settings › Vicar's photo and signature. Until the new
+  Vicar's **name, photograph and signature** replace the previous ones (or the signature is removed):
+  - the previous photo and signature are marked in the issue as the previous Vicar's;
+  - the newsletter cannot be generated (it is listed among the things still to do);
+  - *Mark as reviewed* on the Vicar page is refused, naming what is still the previous Vicar's.
+- The Vicar's name is entered on that page (*The Vicar's name*). If it is empty, the name of the office bearer
+  whose role starts with "Vicar" is used for the question.
 
-Tests: `tests/test_handover.py`.
+**The office bearers**
+- *Yes, the same* confirms them; *No, they changed* opens Settings › Office bearers.
+- They can be typed in, or **imported from an Excel sheet**: *Download Excel sheet* saves the current list
+  (Role, Name, Email, Phone number(s), Tenure start, Tenure end); change it for the new year and
+  *Import from Excel…*. A preview shows what is unchanged, new and no longer listed before anything is
+  replaced, and confirming it marks the office bearers as reviewed for the year. Rows without a Role or Name
+  stop the import with their row numbers; headers typed differently ("Designation", "Mobile") are understood.
+  The sheet is read on this computer only.
+
+**Both**
+- A confirmation made from 1 March counts for the coming year, so new office bearers or a new Vicar entered in
+  March are not asked about again on 1 April.
+- These two yearly reviews follow 1 April instead of a rolling twelve months; the other yearly reviews are
+  unchanged.
+- Nothing is changed or hidden automatically. The reminders appear only inside Newsletter Studio, when it is
+  opened: no system notifications, no network.
+
+Tests: `tests/test_handover.py`, `tests/test_office_bearers_sheet.py`.

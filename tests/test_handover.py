@@ -24,8 +24,9 @@ APP = QApplication.instance() or QApplication([])
 D = dt.date
 
 
-def profile(reviewed: str) -> dict:
-    return {"review": {"office_bearers": reviewed}, "leadership": {"office_bearers": []}}
+def profile(reviewed: str, vicar: str | None = None) -> dict:
+    return {"review": {"office_bearers": reviewed, "vicar_assets": reviewed if vicar is None else vicar},
+            "leadership": {"office_bearers": []}}
 
 
 class RuleTests(unittest.TestCase):
@@ -41,7 +42,8 @@ class RuleTests(unittest.TestCase):
                 self.assertEqual((h.kind, h.milestone, h.days, h.date), ("countdown", step, (D(2027, 4, 1) - day).days,
                                                                          D(2027, 4, 1)), day)
         self.assertEqual(MILESTONES, (30, 15, 5, 2, 1))
-        self.assertEqual(current_handover(p, D(2027, 3, 31)).headline, "Office bearers change tomorrow, 1 April")
+        self.assertEqual(current_handover(p, D(2027, 3, 31)).headline,
+                         "New parish year tomorrow, 1 April: Vicar and office bearers")
         self.assertIn("16 days to go", current_handover(p, D(2027, 3, 16)).headline)
 
     def test_on_and_after_1_april_until_confirmed(self):
@@ -49,7 +51,7 @@ class RuleTests(unittest.TestCase):
         for day in (D(2027, 4, 1), D(2027, 4, 2), D(2027, 9, 30), D(2028, 2, 20)):
             h = current_handover(p, day)
             self.assertEqual((h.kind, h.date), ("due", D(2027, 4, 1)), day)
-            self.assertEqual(h.headline, "The office bearers may have changed")
+            self.assertEqual(h.headline, "The Vicar and office bearers may have changed")
         self.assertIsNone(current_handover(profile("2027-04-03"), D(2027, 4, 10)), "confirmed")
         self.assertIsNone(current_handover(profile("2027-04-03"), D(2028, 2, 20)), "confirmed for the year")
         # the next year's countdown takes over from an old unconfirmed year
@@ -66,7 +68,7 @@ class RuleTests(unittest.TestCase):
 
     def test_yearly_review_follows_1_april_not_a_rolling_year(self):
         p = {"review": {"office_bearers": "2027-03-10", **{k: "2027-03-10" for k in (
-            "organisations", "prayer_groups", "fellowships", "payments", "directory_app", "vicar_assets")}},
+            "vicar_assets", "organisations", "prayer_groups", "fellowships", "payments", "directory_app", "vicar_assets")}},
              "leadership": {"office_bearers": []}}
         self.assertFalse([r for r in review_reminders(p, D(2028, 3, 15)) if r.startswith("Office bearers")],
                          "a rolling 12 months would already nag; the handover rule waits for 1 April")
@@ -112,11 +114,17 @@ class ReminderUiTests(StudioCase):
         self.assertEqual(lib.countdown.number.text(), "1")
         window.close()
 
-    def _run_dialog(self, choice):
+    def _answer(self, vicar=None, bearers=None, later=False):
         def fake_exec(dialog):
-            {HandoverDialog.SAME: dialog.same_btn, HandoverDialog.UPDATE: dialog.update_btn,
-             HandoverDialog.LATER: dialog.later_btn}[choice].click()
-            return 0
+            if later:
+                dialog.later_btn.click()
+                return 0
+            for key, value in (("vicar", vicar), ("bearers", bearers)):
+                if value is not None and key in dialog.radios:
+                    dialog.radios[key][0 if value else 1].setChecked(True)
+            self.assertTrue(dialog.continue_btn.isEnabled())
+            dialog.continue_btn.click()
+            return 1
         return mock.patch.object(HandoverDialog, "exec", fake_exec)
 
     def test_message_on_opening_after_1_april(self):
@@ -124,27 +132,72 @@ class ReminderUiTests(StudioCase):
         window = MainWindow(self.studio)
         opened = []
         window.settings = lambda tab="": opened.append(tab)
-        with self._run_dialog(HandoverDialog.LATER):
-            self.assertEqual(window.check_handover(), HandoverDialog.LATER)
-        with self._run_dialog(HandoverDialog.UPDATE):
-            self.assertEqual(window.check_handover(), HandoverDialog.UPDATE)
+        with self._answer(later=True):
+            self.assertEqual(window.check_handover(), {})
+        self.assertEqual(self.studio.handover().kind, "due")
+        with self._answer(vicar=True, bearers=False):
+            window.check_handover()
         self.assertEqual(opened, ["Parish details:office_bearers"])
-        self.assertEqual(self.studio.handover().kind, "due", "updating alone does not confirm; the review does")
-        with self._run_dialog(HandoverDialog.SAME):
-            self.assertEqual(window.check_handover(), HandoverDialog.SAME)
+        self.assertEqual(self.studio.handover().kind, "due", "office bearers still to confirm")
+        with self._answer(bearers=True):  # only the office bearers are asked now
+            self.assertEqual(window.check_handover(), {"bearers": True})
         self.assertIsNone(self.studio.handover())
         self.assertEqual(self.studio.profile()["review"]["office_bearers"], "2027-04-03")
         self.assertIsNone(window.check_handover(), "not shown again this year")
         window.close()
 
-    def test_dialog_lists_who_is_printed_now(self):
-        handover = current_handover(profile(""), D(2027, 4, 2))
-        dialog = HandoverDialog(handover, self.studio.profile()["leadership"]["office_bearers"])
-        texts = [w.text() for w in dialog.findChildren(type(dialog.later_btn).__mro__[0])]  # buttons
-        self.assertIn("They are still the same", texts)
+    def test_continue_needs_both_answers(self):
+        dialog = HandoverDialog(current_handover(profile(""), D(2027, 4, 2)), self.studio.profile())
+        self.assertFalse(dialog.continue_btn.isEnabled())
+        dialog.radios["vicar"][0].setChecked(True)
+        self.assertFalse(dialog.continue_btn.isEnabled())
+        dialog.radios["bearers"][1].setChecked(True)
+        self.assertTrue(dialog.continue_btn.isEnabled())
+        self.assertEqual(dialog.answers, {"vicar": True, "bearers": False})
         labels = " ".join(lbl.text() for lbl in dialog.findChildren(handover_ui.QLabel))
+        self.assertIn("Is Rev. Sample Vicar still the Vicar?", labels, "named from the Vicar office bearer")
         self.assertIn("Secretary  ·  Mr. Example Secretary", labels)
         dialog.deleteLater()
+
+    def test_a_new_vicar_flags_the_old_images_and_blocks_the_pdf_until_replaced(self):
+        from app.core.handover import vicar_change_problems
+        from tests.fixtures import make_qr_like, make_seal
+        s = self.studio
+        profile_ = s.profile()
+        profile_["publication_assets"]["vicar_photo"] = s.import_asset(make_seal(self.dir / "old.png"), "vicar")
+        s.save_profile(profile_)
+        s.create_issue(2027, 2, 64)
+        s.today_override = D(2027, 4, 3)
+        window = MainWindow(s)
+        opened = []
+        window.settings = lambda tab="": opened.append(tab)
+        with self._answer(vicar=False, bearers=True):
+            window.check_handover()
+        self.assertEqual(opened, ["Parish details:vicar"])
+        self.assertEqual(vicar_change_problems(s.profile()), ["the photograph", "the name"])
+        self.assertTrue(any("A new Vicar" in b for b in s.generation_blockers("2027-Q2")))
+        from app.editor.model import EditorSession
+        warnings = EditorSession(s, "2027-Q2").slot_warnings()
+        self.assertIn("previous Vicar's", warnings["vicar_photo"][0])
+        self.assertEqual(s.handover().kind, "due", "the Vicar is not confirmed until replaced")
+        # Settings: marking reviewed is refused while the old ones remain, then accepted
+        from app.ui.settings import SettingsDialog
+        dialog = SettingsDialog(s, None, "Parish details:vicar")
+        with mock.patch("app.ui.profile_forms.show_error") as refused:
+            dialog.editor._mark_reviewed("vicar_assets")
+        self.assertTrue(refused.called)
+        p2 = s.profile()
+        p2["publication_assets"]["vicar_photo"] = s.import_asset(make_qr_like(self.dir / "new.png", 11), "vicar")
+        p2["publication_assets"]["vicar_name"] = "Rev. New Vicar"
+        s.save_profile(p2)
+        dialog.editor.load(s.profile())
+        dialog.editor._mark_reviewed("vicar_assets")
+        self.assertEqual(vicar_change_problems(s.profile()), [])
+        self.assertNotIn("vicar_change", s.profile())
+        self.assertFalse(any("A new Vicar" in b for b in s.generation_blockers("2027-Q2")))
+        self.assertIsNone(s.handover())
+        dialog.deleteLater()
+        window.close()
 
     def test_nothing_before_setup(self):
         fresh = Studio(self.dir / "fresh")

@@ -156,6 +156,15 @@ class Studio:
         from ..core.parish_profile import mark_reviewed
         self.save_profile(mark_reviewed(self.profile(), "office_bearers", self.today()))
 
+    def confirm_vicar(self) -> None:
+        from ..core.parish_profile import mark_reviewed
+        self.save_profile(mark_reviewed(self.profile(), "vicar_assets", self.today()))
+
+    def start_vicar_change(self) -> None:
+        """A new Vicar: the previous photo, signature and name stay, flagged, and block the PDF until replaced."""
+        from ..core.handover import start_vicar_change
+        self.save_profile(start_vicar_change(self.profile(), self.today()))
+
     def import_asset(self, path: str | Path, kind: str) -> str:
         return self.store.import_asset(path, kind)
 
@@ -538,6 +547,11 @@ class Studio:
             blockers.append("Choose a colour palette.")
         if self.needs_onboarding():
             blockers.append("Complete Parish Setup first.")
+        from ..core.handover import vicar_change_problems
+        missing = vicar_change_problems(self.profile())
+        if missing:
+            blockers.append("A new Vicar: replace the previous Vicar's " + ", ".join(m.replace("the ", "") for m in missing)
+                            + " in Settings › Vicar's photo and signature.")
         return blockers
 
     def _fingerprint(self, issue_id: str) -> str:

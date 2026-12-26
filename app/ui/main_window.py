@@ -77,21 +77,35 @@ class MainWindow(QMainWindow):
         OnboardingDialog(self.studio, self).exec()
         self.start.refresh()
 
-    def check_handover(self) -> int | None:
-        """On opening, on or after 1 April: remind that the office bearers may have changed (until confirmed)."""
+    def check_handover(self) -> dict | None:
+        """On opening, on or after 1 April: is the Vicar the same, are the office bearers the same (until confirmed)."""
+        from ..core.handover import confirmed_for
         handover = self.studio.handover()
         if handover is None or handover.kind != "due":
             return None
         from .handover import HandoverDialog
-        dialog = HandoverDialog(handover, self.studio.profile().get("leadership", {}).get("office_bearers", []), self)
+        profile = self.studio.profile()
+        year = handover.date.year
+        dialog = HandoverDialog(handover, profile, ask_vicar=not confirmed_for(profile, year, "vicar_assets"),
+                                ask_bearers=not confirmed_for(profile, year, "office_bearers"), parent=self)
         dialog.exec()
-        if dialog.choice == HandoverDialog.SAME:
+        if not dialog.continued:
+            return {}
+        answers = dialog.answers
+        if answers.get("vicar") is True:
+            self.studio.confirm_vicar()
+        elif answers.get("vicar") is False:
+            self.studio.start_vicar_change()
+        if answers.get("bearers") is True:
             self.studio.confirm_office_bearers()
-            self.start.refresh()
-            self.start.flash("Office bearers confirmed for " + handover.term + ".")
-        elif dialog.choice == HandoverDialog.UPDATE:
+        self.start.refresh()
+        if answers.get("vicar") is False:
+            self.settings("Parish details:vicar")
+        elif answers.get("bearers") is False:
             self.settings("Parish details:office_bearers")
-        return dialog.choice
+        else:
+            self.start.flash("Confirmed for " + handover.term + ".")
+        return answers
 
     def settings(self, tab: str = "") -> None:
         SettingsDialog(self.studio, self, tab).exec()
