@@ -1,0 +1,152 @@
+name: Desktop app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      draft_release:
+        description: "Attach the tested installers to a draft GitHub release"
+        type: boolean
+        default: false
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Synthetic data only. Real parish information never enters CI.
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: System libraries for QtWebEngine
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libnss3 libxcomposite1 \
+            libxdamage1 libxrandr2 libxtst6 libxshmfence1 libgbm1 libasound2t64 libfontconfig1 libdbus-1-3
+      - run: pip install -r requirements-dev.txt
+      - name: Unit, renderer and UI tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s . -p "test_*.py" -t . -v
+      - name: Self-test with networking disabled
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: sudo unshare -n env QT_QPA_PLATFORM=offscreen PATH="$PATH" "$(which python)" -m app --self-test out-offline
+
+  windows:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Build application
+        run: pyinstaller packaging/koinonia.spec --noconfirm
+      - name: Self-test the built application
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\StephanianKoinonia\StephanianKoinonia.exe" -ArgumentList "--self-test","$PWD\selftest-built" -Wait -PassThru
+          Get-Content selftest-built\self-test.json
+          if ($p.ExitCode -ne 0) { throw "Self-test failed ($($p.ExitCode))" }
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=0.1.0 packaging\windows\installer.iss
+      - name: Install silently and self-test the installed copy
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release\StephanianKoinonia-Setup-*.exe | Select-Object -First 1
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$PWD\installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer failed ($($p.ExitCode))" }
+          $t = Start-Process -FilePath "installed\StephanianKoinonia.exe" -ArgumentList "--self-test","$PWD\selftest-installed" -Wait -PassThru
+          Get-Content selftest-installed\self-test.json
+          if ($t.ExitCode -ne 0) { throw "Installed self-test failed ($($t.ExitCode))" }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: windows-installer
+          path: |
+            release/StephanianKoinonia-Setup-*.exe
+            selftest-installed/self-test-newsletter.pdf
+          retention-days: 14
+
+  macos:
+    needs: tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15        # Apple Silicon
+            arch: arm64
+          - runner: macos-15-intel  # Intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.arch == 'x86_64' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies (prebuilt wheels only for native crypto)
+        run: pip install --only-binary=cryptography -r requirements-dev.txt
+      - name: Build application
+        run: pyinstaller packaging/koinonia.spec --noconfirm
+      - name: Build DMG
+        run: packaging/macos/build_dmg.sh 0.1.0
+      - name: Self-test the app from the mounted DMG
+        run: |
+          DMG=$(ls release/StephanianKoinonia-*.dmg)
+          MOUNT=$(hdiutil attach "$DMG" -nobrowse | tail -1 | cut -f3-)
+          "$MOUNT/Stephanian Koinonia.app/Contents/MacOS/StephanianKoinonia" --self-test "$PWD/selftest-dmg"
+          cat selftest-dmg/self-test.json
+          hdiutil detach "$MOUNT"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: macos-${{ matrix.arch }}-dmg
+          path: |
+            release/StephanianKoinonia-*.dmg
+            selftest-dmg/self-test-newsletter.pdf
+          retention-days: 14
+
+  # Run by hand (Actions > Desktop app > Run workflow, "draft_release" ticked): the installers built and
+  # self-tested above are attached to a DRAFT release. Nothing is published until someone publishes it.
+  draft-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.draft_release
+    needs: [windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: artifacts
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -e
+          VERSION=$(echo "0.1.0")
+          TAG="v${VERSION}-draft"
+          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
+          files=$(find artifacts -name 'StephanianKoinonia-*' \( -name '*.exe' -o -name '*.dmg' \))
+          echo "$files"
+          notes="Draft build of Newsletter Studio ${VERSION} from ${GITHUB_REF_NAME} @ ${SHORT}. Each installer passed the app's self-test in CI. Not code-signed yet: Windows SmartScreen and macOS Gatekeeper will warn on first launch."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --draft --target "$GITHUB_SHA" --title "Newsletter Studio ${VERSION} (draft, ${SHORT})" --notes "$notes"
+            gh release upload "$TAG" $files --clobber
+          else
+            gh release create "$TAG" $files --draft --target "$GITHUB_SHA" \
+              --title "Newsletter Studio ${VERSION} (draft, ${SHORT})" --notes "$notes"
+          fi
+

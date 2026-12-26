@@ -74,3 +74,80 @@ def write_docx(path: Path, paragraphs: list[str], tables: list[list[list[str]]] 
                 t.cell(r, c).text = value
     document.save(path)
     return path
+
+
+# --------------------------------------------------------------------- synthetic parish assets
+def make_artwork(path: Path, size=(1800, 2550)) -> Path:
+    """A night-sky style artwork (no text, no seal), like an uploaded cover image."""
+    from PIL import Image, ImageDraw
+    w, h = size
+    im = Image.new("RGB", (w, h))
+    draw = ImageDraw.Draw(im)
+    for y in range(h):
+        t = y / h
+        draw.line([(0, y), (w, y)], fill=(int(20 + 60 * t), int(30 + 40 * t), int(80 - 30 * t)))
+    for i in range(60):
+        x, y = (i * 997) % w, (i * 613) % (h // 2)
+        draw.ellipse([x, y, x + 6, y + 6], fill=(255, 240, 200))
+    draw.polygon([(w * 0.2, h * 0.75), (w * 0.5, h * 0.45), (w * 0.8, h * 0.75)], fill=(120, 80, 40))
+    im.save(path)
+    return path
+
+
+def make_seal(path: Path) -> Path:
+    from PIL import Image, ImageDraw
+    im = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.ellipse([10, 10, 390, 390], fill=(255, 255, 255, 255), outline=(180, 20, 30, 255), width=14)
+    d.rectangle([185, 90, 215, 310], fill=(40, 40, 40, 255))
+    d.rectangle([120, 150, 280, 180], fill=(40, 40, 40, 255))
+    im.save(path)
+    return path
+
+
+def make_qr_like(path: Path, seed: int = 7) -> Path:
+    from PIL import Image, ImageDraw
+    import random
+    rnd = random.Random(seed)
+    im = Image.new("RGB", (290, 290), "white")
+    d = ImageDraw.Draw(im)
+    for x in range(29):
+        for y in range(29):
+            if rnd.random() < 0.45:
+                d.rectangle([x * 10, y * 10, x * 10 + 9, y * 10 + 9], fill="black")
+    im.save(path)
+    return path
+
+
+def synthetic_profile(store, folder: Path) -> dict:
+    """A complete, fictional parish profile with managed assets."""
+    from app.core.parish_profile import complete_onboarding, empty_profile
+    import datetime as _dt
+    p = empty_profile()
+    p["identity"].update(church_name="St. Example Parish Church", short_name="St. Example’s",
+                         seal_ring_top="St. Example Parish Church", seal_ring_bottom="Sampletown",
+                         church_seal_asset=store.import_asset(make_seal(folder / "seal.png"), "seal"))
+    p["contacts"].update(church_address="PB No. 1, Example Road, Sampletown 000001",
+                         parsonage_address="Flat 2, Sample Residency, Sampletown 000002",
+                         phone_numbers=["+91 00000 00001", "000 0000000"], official_email="office@example.org",
+                         website="example.org")
+    p["leadership"]["office_bearers"] = [
+        {"role": "Vicar & President", "name": "Rev. Sample Vicar", "email": "vicar@example.org",
+         "phones": "00000 00010\n00000 00011 (WhatsApp)"},
+        {"role": "Secretary", "name": "Mr. Example Secretary", "email": "", "phones": "00000 00012"},
+        {"role": "Trustee (Finance)", "name": "Mrs. Sample Trustee", "email": "", "phones": "00000 00013"}]
+    p["organisations"] = [{"name": "Choir", "coordinator": "Mr. Sample Singer", "phone": "00000 00020"},
+                          {"name": "Sunday School", "coordinator": "Mrs. Sample Teacher", "phone": "00000 00021"}]
+    p["prayer_groups"] = [{"name": "Northside", "contact": "Mr. Sample North", "phone": "00000 00030"}]
+    p["fellowships"] = []
+    p["payments"].update(intro_text="You can contribute to the church account using the UPI ID below.\n\n"
+                                    "Please mention your ER number with every payment.",
+                         upi_id="example@upi", bank_name="Example Bank", branch="Sampletown",
+                         account_name="St. Example Parish Church", account_number="000000000000", ifsc="EXMP0000001",
+                         qr_asset=store.import_asset(make_qr_like(folder / "qr.png"), "qr"))
+    p["directory_app"].update(member_login_url="members.example.org",
+                              instructions="Our church directory app helps members stay in touch.\n\n"
+                                           "Search for 'Example Directory' in your app store and sign in "
+                                           "with the email address the church office has for you.",
+                              qr_assets=[{"label": "App Store", "asset": store.import_asset(make_qr_like(folder / "a.png", 3), "qr")}])
+    return complete_onboarding(p, _dt.date(2027, 1, 1))

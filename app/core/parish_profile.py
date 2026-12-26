@@ -34,14 +34,15 @@ LIST_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
 # How long information is trusted before Settings asks the administrator to review it.
 # None = retain until changed. Nothing is ever deleted or hidden automatically.
 REVIEW_POLICY_MONTHS: dict[str, int | None] = {
-    "identity": None, "contacts": None, "directory_app": None, "publication_assets": None,
+    "identity": None, "contacts": None, "publication_assets": None,
     "office_bearers": 12, "organisations": 12, "prayer_groups": 12, "fellowships": 12,
-    "payments": 6,
+    "payments": 6, "directory_app": 12, "vicar_assets": 12,
 }
 
 REVIEW_LABELS = {
     "office_bearers": "Office bearers", "organisations": "Organisations", "prayer_groups": "Prayer groups",
     "fellowships": "Fellowships", "payments": "UPI and bank details",
+    "directory_app": "Parish Directory App", "vicar_assets": "Vicar's photo and signature",
 }
 
 
@@ -51,6 +52,7 @@ def empty_profile() -> dict[str, Any]:
         "setup_complete": False,
         "identity": {
             "church_name": "",
+            "short_name": "",
             "publication_title": "Stephanian Koinonia",
             "seal_ring_top": "",
             "seal_ring_bottom": "",
@@ -78,7 +80,7 @@ def empty_profile() -> dict[str, Any]:
             "qr_assets": [], "store_links": [],
         },
         "publication_assets": {
-            "vicar_photo": "", "vicar_signature": "", "background_artwork": "",
+            "vicar_name": "", "vicar_photo": "", "vicar_signature": "", "background_artwork": "",
             "background_placement": "cover",
         },
         "review": {},
@@ -167,13 +169,22 @@ def review_reminders(profile: Mapping[str, Any], today: dt.date | None = None) -
         if months is None or category not in REVIEW_LABELS:
             continue
         stamp = profile.get("review", {}).get(category, "")
-        try:
-            reviewed = dt.date.fromisoformat(stamp)
-        except (TypeError, ValueError):
-            reminders.append(f"{REVIEW_LABELS[category]}: not yet reviewed.")
-            continue
-        if _add_months(reviewed, months) <= today:
-            reminders.append(f"{REVIEW_LABELS[category]}: last reviewed {stamp}; please confirm they are current.")
+        if category in ("office_bearers", "vicar_assets"):  # these follow 1 April, not a rolling year
+            from .handover import confirmed_for, current_handover, vicar_change
+            due = current_handover(profile, today)
+            if category == "vicar_assets" and vicar_change(profile):
+                reminders.append("The Vicar: a new Vicar's name, photograph and signature are needed.")
+            elif due and due.kind == "due" and not confirmed_for(profile, due.date.year, category):
+                reminders.append(f"{REVIEW_LABELS[category]}: a new parish year began on {due.date:%d %B %Y}; "
+                                 "please confirm they are current.")
+        else:
+            try:
+                reviewed = dt.date.fromisoformat(stamp)
+            except (TypeError, ValueError):
+                reminders.append(f"{REVIEW_LABELS[category]}: not yet reviewed.")
+                continue
+            if _add_months(reviewed, months) <= today:
+                reminders.append(f"{REVIEW_LABELS[category]}: last reviewed {stamp}; please confirm they are current.")
         for row in (profile.get("leadership", {}).get("office_bearers", []) if category == "office_bearers" else []):
             end = str(row.get("tenure_end", "")).strip()
             try:

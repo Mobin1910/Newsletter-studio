@@ -139,11 +139,12 @@ table.bank col.k {{ width: 108pt; }}
 .app .cols {{ display: flex; gap: 16pt; align-items: flex-start; padding: 0 54pt; }}
 .app .cols .txt {{ flex: 1; }}
 .app .cols .txt p {{ margin: 0 0 12pt; }}
-.app .qrs {{ width: 110pt; text-align: center; font-size: 9pt; }}
+.app .qrs {{ width: 110pt; text-align: center; font-size: 11pt; line-height: 13.8pt; }}
 .app .qrs img {{ width: 92pt; display: block; margin: 0 auto 4pt; }}
 .login {{ text-align: center; color: {P}; margin-top: 14pt; }}
 .login u {{ text-decoration: underline; }}
 .dotrule {{ margin-top: 22pt; height: 1.2pt; }}
+.dotrule svg {{ display: block; width: 100%; height: 1.2pt; }}
 
 /* Vicar's message */
 .vicar {{ font-size: 13pt; line-height: 18.25pt; text-align: justify; }}
@@ -151,6 +152,9 @@ table.bank col.k {{ width: 108pt; }}
                  box-shadow: 3pt 3pt 6pt rgba(0,0,0,0.45); object-fit: cover; }}
 .vicar .lead {{ height: 18.25pt; }}
 .vicar p {{ margin: 0 0 18.25pt; }}
+.vicar .vlist {{ margin: 0 0 18.25pt; }}
+.vicar .vlist ul, .vicar .vlist ol {{ margin: 0; padding-left: 24pt; }}
+.vicar a {{ color: inherit; }}
 .signrow {{ display: flex; justify-content: space-between; align-items: baseline; margin-top: 4pt; }}
 .sign {{ font-family: 'KSign', 'KFallback'; font-size: 48pt; line-height: 56pt; color: {P}; }}
 .signimg {{ height: 56pt; }}

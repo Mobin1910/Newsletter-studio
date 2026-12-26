@@ -4,5 +4,5 @@ openpyxl==3.1.5          # Excel workbooks
 python-docx==1.2.0       # DOCX extraction
 pypdf==6.17.0            # PDF text extraction, page merging, template asset import
 fonttools==4.69.1        # template font extraction / glyph patching
-pillow==13.0.0.post1     # image validation, cover artwork metadata
-cryptography==50.0.1     # password-protected backups (AES-GCM + scrypt)
+pillow==13.0.0           # image validation, cover artwork metadata
+cryptography==48.0.0     # password-protected backups (AES-GCM + scrypt); 48.x ships universal2 macOS wheels (Intel + Apple Silicon)
